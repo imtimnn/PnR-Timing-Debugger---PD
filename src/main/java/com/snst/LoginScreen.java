@@ -1,7 +1,7 @@
 /**
- * Màn hình Login — background GIF toàn màn hình, form login góc phải
+ * Màn hình Login
  *
- * @since   2.5.0
+ * @since   3.2.0
  * @package com.snst
  * @author  triti
  */
@@ -10,43 +10,29 @@ package com.snst;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
-import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.LinearGradient;
-import javafx.scene.paint.Stop;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
 
 public class LoginScreen {
 
-    private static final String COLOR_RED     = "#C62828";
-    private static final String COLOR_GRAY_BG = "#F0F2F5";
+    private static final String COLOR_RED = "#C62828";
 
     private TextField     usernameField;
     private PasswordField passwordField;
     private TextField     passwordVisible;
-    private Button        toggleBtn;
     private boolean       isPasswordShown = false;
 
-    /**
-     * Hiển thị màn hình login
-     *
-     * @since 2.0.0
-     * @param stage Cửa sổ chính của app
-     */
     public void show(Stage stage) {
         stage.setTitle("PnR Timing Debugger - SNST VIETNAM");
-        stage.setWidth(1100);
-        stage.setHeight(660);
-        stage.setMinWidth(800);
-        stage.setMinHeight(500);
+        stage.setWidth(1280);
+        stage.setHeight(800);
+        stage.setMinWidth(900);
+        stage.setMinHeight(600);
         stage.centerOnScreen();
 
         StackPane root = buildRoot();
@@ -54,245 +40,242 @@ public class LoginScreen {
         stage.show();
     }
 
-    /**
-     * Xây dựng layout chính — các lớp chồng nhau
-     * Lớp 1: GIF background
-     * Lớp 2: Overlay tối
-     * Lớp 3: Vignette làm tối 4 góc
-     * Lớp 4: Text góc dưới trái + Form góc phải giữa
-     *
-     * @since 2.5.0
-     */
+    // ═══════════════════════════════════════════════════════════════
+    //  ROOT
+    // ═══════════════════════════════════════════════════════════════
     private StackPane buildRoot() {
         StackPane root = new StackPane();
 
-        // Lớp 1: GIF background
-        ImageView bgView = buildBackground(root);
-
-        // Lớp 2: Overlay tối cơ bản
-        StackPane overlay = new StackPane();
-        overlay.setStyle("-fx-background-color: rgba(0,0,0,0.45);");
-
-        // Lớp 3: Vignette — chỉnh mức tối 4 góc tại đây
-        // rgba(0,0,0,0.7) = độ tối ở 4 góc → tăng để tối hơn (max 1.0)
-        // radius 60%      = vùng sáng ở giữa → giảm để tối lan vào giữa hơn
-        StackPane vignette = new StackPane();
-        vignette.setStyle(
-            "-fx-background-color: radial-gradient(" +
-            "center 50% 50%, radius 60%, " +
-            "rgba(0,0,0,0) 0%, " +
-            "rgba(0,0,0,0.7) 100%);"
-        );
-
-        // Lớp 4a: Text góc dưới trái
-        VBox bottomText = buildBottomText();
-        StackPane.setAlignment(bottomText, Pos.BOTTOM_LEFT);
-        StackPane.setMargin(bottomText, new Insets(0, 0, 48, 64));
-
-        // Lớp 4b: Form login góc phải
-        VBox loginForm = buildLoginForm();
-        StackPane.setAlignment(loginForm, Pos.CENTER_RIGHT);
-    // Form chiếm 32% chiều rộng cửa sổ
-
-        loginForm.prefWidthProperty().bind(root.widthProperty().multiply(0.32));
-        loginForm.maxWidthProperty().bind(root.widthProperty().multiply(0.32));
-    // Height scale theo width để giữ tỉ lệ cân đối
-
-        loginForm.prefHeightProperty().bind(root.widthProperty().multiply(0.38));
-        loginForm.maxHeightProperty().bind(root.widthProperty().multiply(0.38));
-        root.widthProperty().addListener((obs, oldVal, newVal) -> {
-            double margin = newVal.doubleValue() * 0.06;
-            StackPane.setMargin(loginForm, new Insets(0, margin, 0, 0));
-        });
-
-        root.getChildren().addAll(bgView, overlay, vignette, bottomText, loginForm);
-        return root;
-    }
-
-    private ImageView buildBackground(StackPane root) {
-        Image     bgImage = new Image(getClass().getResourceAsStream("/images/login_background.gif"));
-        ImageView bgView  = new ImageView(bgImage);
+        // Lớp 1 — Ảnh nền
+        Image bgImage = new Image(getClass().getResourceAsStream("/images/login_bkgr_bk.png"));
+        ImageView bgView = new ImageView(bgImage);
         bgView.setPreserveRatio(false);
         bgView.setSmooth(true);
         bgView.fitWidthProperty().bind(root.widthProperty());
         bgView.fitHeightProperty().bind(root.heightProperty());
-        return bgView;
+
+        // Lớp 2 — Overlay tối
+        // ── CHỈNH ĐỘ MỜ Ở ĐÂY ──────────────────────────────────
+        // 0.0 = trong suốt hoàn toàn | 1.0 = đen hoàn toàn
+        // Tăng số = tối hơn | Giảm số = sáng hơn
+        StackPane overlay = new StackPane();
+        overlay.setStyle("-fx-background-color: rgba(0,0,0,0.30);");
+
+        // Lớp 3 — Header: chỉ logo, góc trên trái
+        HBox header = buildHeader();
+        header.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        StackPane.setAlignment(header, Pos.TOP_LEFT);
+        StackPane.setMargin(header, new Insets(16, 0, 0, 20));
+
+        // Lớp 4 — Nội dung giữa (title PNR + form)
+        VBox centerContent = buildCenterContent();
+        StackPane.setAlignment(centerContent, Pos.CENTER);
+
+        root.getChildren().addAll(bgView, overlay, header, centerContent);
+        return root;
     }
 
-    // ===== TEXT GÓC DƯỚI TRÁI =====
-    private VBox buildBottomText() {
-        VBox area = new VBox(8);
-        area.setAlignment(Pos.BOTTOM_LEFT);
+    // ═══════════════════════════════════════════════════════════════
+    //  HEADER — Chỉ logo, góc trên trái
+    // ═══════════════════════════════════════════════════════════════
+    private HBox buildHeader() {
+        HBox header = new HBox();
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(0, 0, 0, 0));
+        header.setAlignment(Pos.TOP_LEFT);
 
-        Label welcome = new Label("Welcome to");
-        welcome.setFont(Font.font("Arial", FontWeight.BOLD, 36));
-        welcome.setStyle("-fx-text-fill: white;");
 
-        Canvas gradientTitle = buildGradientText("SNST Vietnam", 36);
+        ImageView logo = new ImageView(
+            new Image(getClass().getResourceAsStream("/images/logo_rm_bkgr_white.png"))
+        );
+        logo.setFitWidth(160);
+        logo.setFitHeight(160);
+        logo.setPreserveRatio(true);
 
-        Label sub = new Label("We Provide The Best IC Design Services");
-        sub.setFont(Font.font("Arial", 14));
-        sub.setStyle("-fx-text-fill: rgba(255,255,255,0.7);");
-
-        area.getChildren().addAll(welcome, gradientTitle, sub);
-        return area;
+        header.getChildren().add(logo);
+        return header;
     }
 
-    /**
-     * Vẽ text gradient trắng → đỏ cam trên Canvas
-     *
-     * @since 2.4.0
-     * @param text     Chữ cần vẽ
-     * @param fontSize Kích thước chữ
-     */
-    private Canvas buildGradientText(String text, double fontSize) {
-        double canvasW = text.length() * fontSize * 0.65;
-        double canvasH = fontSize * 1.4;
+    // ═══════════════════════════════════════════════════════════════
+    //  CENTER — Title PNR + Form login
+    // ═══════════════════════════════════════════════════════════════
+    private VBox buildCenterContent() {
+        VBox center = new VBox(28);
+        center.setAlignment(Pos.CENTER);
+        center.setMaxWidth(440);
 
-        Canvas          canvas = new Canvas(canvasW, canvasH);
-        GraphicsContext gc     = canvas.getGraphicsContext2D();
+        center.getChildren().addAll(buildTitleSection(), buildLoginForm());
+        return center;
+    }
 
-        LinearGradient gradient = new LinearGradient(
-            0, 0, canvasW, 0,
-            false,
-            CycleMethod.NO_CYCLE,
-            new Stop(0.0, Color.WHITE),
-            new Stop(1.0, Color.web("#C62828"))
+    // ── Title: chỉ PNR TIMING DEBUGGER ───────────────────────────
+    private VBox buildTitleSection() {
+        VBox section = new VBox(6);
+        section.setAlignment(Pos.CENTER);
+
+        // Welcome back
+        // Label welcomeLabel = new Label("Welcome.");
+        // welcomeLabel.setFont(Font.font("Arial", FontWeight.BOLD, 42));
+        // welcomeLabel.setStyle("-fx-text-fill: white;");
+
+        // PNR TIMING DEBUGGER
+        HBox tagRow = new HBox(10);
+        tagRow.setAlignment(Pos.CENTER);
+
+        // Label gearIcon = new Label("⚙");
+        // gearIcon.setStyle("-fx-text-fill: " + COLOR_RED + "; -fx-font-size: 20;");
+
+        Label tagLabel = new Label("PNR TIMING DEBUGGER");
+        tagLabel.setFont(Font.font("Arial", FontWeight.BOLD, 25));
+        tagLabel.setStyle(
+            "-fx-text-fill: #ffffff;" +
+            "-fx-letter-spacing: 4;" +
+            "-fx-effect: dropshadow(gaussian, rgba(252, 182, 182, 0.8), 10, 0, 0, 0);"
         );
 
-        gc.setFill(gradient);
-        gc.setFont(Font.font("Arial", FontWeight.BOLD, fontSize));
-        gc.fillText(text, 0, fontSize);
-
-        return canvas;
+        tagRow.getChildren().addAll(tagLabel);
+        section.getChildren().addAll(tagRow);  // ← thêm cả 2
+        return section;
     }
 
-    // ===== FORM LOGIN =====
+    // ═══════════════════════════════════════════════════════════════
+    //  FORM LOGIN
+    // ═══════════════════════════════════════════════════════════════
     private VBox buildLoginForm() {
-        VBox form = new VBox(10);
-        form.setPrefWidth(340);
-        form.setMaxWidth(340);
-        //form.setPrefHeight(380);
-        //form.setMaxHeight(380);
+        VBox form = new VBox(16);
         form.setAlignment(Pos.CENTER_LEFT);
-        form.setPadding(new Insets(28, 36, 28, 36));
+        form.setPadding(new Insets(32, 36, 28, 36));
+        form.setMaxWidth(440);
         form.setStyle(
-            "-fx-background-color: rgba(255,255,255,0.95);" +
+            "-fx-background-color: rgba(15,20,30,0.75);" +
             "-fx-background-radius: 16;" +
-            "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.4), 24, 0, 0, 4);"
+            "-fx-border-color: rgba(255,255,255,0.08);" +
+            "-fx-border-radius: 16;" +
+            "-fx-border-width: 1;" +
+            "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 32, 0, 0, 8);"
         );
 
-        Image     logoImage = new Image(getClass().getResourceAsStream("/images/logo_rm_bkgr.png"));
-        ImageView logoView  = new ImageView(logoImage);
-        logoView.setFitWidth(150);
-        logoView.setFitHeight(150);
-        logoView.setPreserveRatio(true);
-
-        StackPane logoBox = new StackPane(logoView);
-        logoBox.setAlignment(Pos.CENTER);
-        logoBox.setMaxWidth(Double.MAX_VALUE);
-
+        // ── USERNAME — bỏ số 01 ───────────────────────────────────
         Label usernameLabel = new Label("USERNAME");
         usernameLabel.setFont(Font.font("Arial", FontWeight.BOLD, 11));
-        usernameLabel.setStyle("-fx-text-fill: #888888;");
+        usernameLabel.setStyle(
+            "-fx-text-fill: rgba(255,255,255,0.6);" +
+            "-fx-letter-spacing: 1;"
+        );
 
-        usernameField = buildTextField("your.name", "👤");
-        // Nhấn Enter ở username → tự động nhảy xuống password
+        usernameField = buildDarkTextField("your.name");
         usernameField.setOnAction(e -> passwordField.requestFocus());
 
+        // ── PASSWORD — bỏ số 02 ───────────────────────────────────
         Label passwordLabel = new Label("PASSWORD");
         passwordLabel.setFont(Font.font("Arial", FontWeight.BOLD, 11));
-        passwordLabel.setStyle("-fx-text-fill: #888888;");
+        passwordLabel.setStyle(
+            "-fx-text-fill: rgba(255,255,255,0.6);" +
+            "-fx-letter-spacing: 1;"
+        );
 
-        StackPane pwBox  = buildPasswordBox();
-        // Nhấn Enter ở password → login luôn
-        passwordField.setOnAction(e -> handleLogin());
-        passwordVisible.setOnAction(e -> handleLogin());
-        Button    loginBtn = buildLoginButton();
+        StackPane pwBox = buildPasswordBox();
+
+        // ── Login button ──────────────────────────────────────────
+        Button loginBtn = buildLoginButton();
+
+        // ── Version ───────────────────────────────────────────────
+        Label versionLabel = new Label("v2.4.1  ·  © 2026 ADTechnology");
+        versionLabel.setFont(Font.font("Arial", 11));
+        versionLabel.setStyle("-fx-text-fill: rgba(255,255,255,0.25);");
+        VBox.setMargin(versionLabel, new Insets(4, 0, 0, 0));
+
+        HBox versionRow = new HBox();
+        versionRow.setAlignment(Pos.CENTER);
+        versionRow.getChildren().add(versionLabel);
 
         form.getChildren().addAll(
-            logoBox,
             usernameLabel, usernameField,
             passwordLabel, pwBox,
-            loginBtn
+            loginBtn,
+            versionRow
         );
         return form;
     }
 
-    private TextField buildTextField(String placeholder, String icon) {
+    private TextField buildDarkTextField(String placeholder) {
         TextField field = new TextField();
         field.setPromptText(placeholder);
-        field.setPrefHeight(44);
+        field.setPrefHeight(46);
         field.setFont(Font.font("Arial", 13));
+        field.setMaxWidth(Double.MAX_VALUE);
         field.setStyle(
-            "-fx-background-color: #E8EAF0;" +          // ← xám đậm hơn
+            "-fx-background-color: rgba(255,255,255,0.07);" +
             "-fx-background-radius: 10;" +
-            "-fx-border-color: transparent;" +
+            "-fx-border-color: rgba(255,255,255,0.12);" +
             "-fx-border-radius: 10;" +
             "-fx-border-width: 1;" +
-            "-fx-padding: 0 12 0 12;" +
-            "-fx-prompt-text-fill: #AAAAAA;" +
-            "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 6, 0, 0, 2);"  // ← đổ bóng
+            "-fx-padding: 0 16 0 16;" +
+            "-fx-text-fill: white;" +
+            "-fx-prompt-text-fill: rgba(255,255,255,0.3);"
         );
         return field;
     }
 
-    /**
-     * Tạo ô password có nút bật/tắt hiện mật khẩu
-     *
-     * @since 1.1.0
-     */
     private StackPane buildPasswordBox() {
         String fieldStyle =
-            "-fx-background-color: #E8EAF0;" +          // ← xám đậm hơn
+            "-fx-background-color: rgba(255,255,255,0.07);" +
             "-fx-background-radius: 10;" +
-            "-fx-border-color: transparent;" +
+            "-fx-border-color: rgba(255,255,255,0.12);" +
             "-fx-border-radius: 10;" +
             "-fx-border-width: 1;" +
-            "-fx-padding: 0 40 0 12;" +
-            "-fx-prompt-text-fill: #AAAAAA;" +
-            "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 6, 0, 0, 2);"; // ← đổ bóng
+            "-fx-padding: 0 44 0 16;" +
+            "-fx-text-fill: white;" +
+            "-fx-prompt-text-fill: rgba(255,255,255,0.3);";
 
         passwordField = new PasswordField();
-        passwordField.setPromptText("Password");
-        passwordField.setPrefHeight(44);
+        passwordField.setPromptText("••••••••");
+        passwordField.setPrefHeight(46);
         passwordField.setMaxWidth(Double.MAX_VALUE);
         passwordField.setFont(Font.font("Arial", 13));
         passwordField.setStyle(fieldStyle);
+        passwordField.setOnAction(e -> handleLogin());
 
         passwordVisible = new TextField();
-        passwordVisible.setPromptText("Password");
-        passwordVisible.setPrefHeight(44);
+        passwordVisible.setPromptText("••••••••");
+        passwordVisible.setPrefHeight(46);
         passwordVisible.setMaxWidth(Double.MAX_VALUE);
         passwordVisible.setFont(Font.font("Arial", 13));
         passwordVisible.setVisible(false);
         passwordVisible.setManaged(false);
         passwordVisible.setStyle(fieldStyle);
+        passwordVisible.setOnAction(e -> handleLogin());
 
-        toggleBtn = new Button("*");
-        toggleBtn.setFont(Font.font(14));
+        Button toggleBtn = new Button("👁");
+        toggleBtn.setFont(Font.font(13));
         toggleBtn.setStyle(
             "-fx-background-color: transparent;" +
+            "-fx-text-fill: rgba(255,255,255,0.5);" +
             "-fx-cursor: hand;" +
             "-fx-padding: 0;"
         );
-        toggleBtn.setOnAction(e -> togglePassword());
+        toggleBtn.setOnAction(e -> togglePassword(toggleBtn));
 
         StackPane box = new StackPane();
         StackPane.setAlignment(toggleBtn, Pos.CENTER_RIGHT);
-        StackPane.setMargin(toggleBtn, new Insets(0, 10, 0, 0));
+        StackPane.setMargin(toggleBtn, new Insets(0, 14, 0, 0));
         box.getChildren().addAll(passwordField, passwordVisible, toggleBtn);
         return box;
     }
 
-    private void togglePassword() {
+    private void togglePassword(Button toggleBtn) {
         if (isPasswordShown) {
             passwordField.setText(passwordVisible.getText());
             passwordField.setVisible(true);
             passwordField.setManaged(true);
             passwordVisible.setVisible(false);
             passwordVisible.setManaged(false);
-            toggleBtn.setOpacity(0.5);
+            toggleBtn.setStyle(
+                "-fx-background-color: transparent;" +
+                "-fx-text-fill: rgba(255,255,255,0.5);" +
+                "-fx-cursor: hand;" +
+                "-fx-padding: 0;"
+            );
             isPasswordShown = false;
         } else {
             passwordVisible.setText(passwordField.getText());
@@ -300,7 +283,12 @@ public class LoginScreen {
             passwordVisible.setManaged(true);
             passwordField.setVisible(false);
             passwordField.setManaged(false);
-            toggleBtn.setOpacity(1.0);
+            toggleBtn.setStyle(
+                "-fx-background-color: transparent;" +
+                "-fx-text-fill: white;" +
+                "-fx-cursor: hand;" +
+                "-fx-padding: 0;"
+            );
             isPasswordShown = true;
         }
     }
@@ -308,30 +296,33 @@ public class LoginScreen {
     private Button buildLoginButton() {
         Button btn = new Button("LOG IN  →");
         btn.setMaxWidth(Double.MAX_VALUE);
-        btn.setPrefHeight(46);
-        btn.setFont(Font.font("Arial", FontWeight.BOLD, 14));
+        btn.setPrefHeight(50);
+        btn.setFont(Font.font("Arial", FontWeight.BOLD, 15));
         btn.setStyle(
             "-fx-background-color: " + COLOR_RED + ";" +
             "-fx-text-fill: white;" +
-            "-fx-background-radius: 10;" +
+            "-fx-background-radius: 25;" +
             "-fx-cursor: hand;"
         );
         btn.setOnMouseEntered(e -> btn.setStyle(
             "-fx-background-color: #B71C1C;" +
             "-fx-text-fill: white;" +
-            "-fx-background-radius: 10;" +
+            "-fx-background-radius: 25;" +
             "-fx-cursor: hand;"
         ));
         btn.setOnMouseExited(e -> btn.setStyle(
             "-fx-background-color: " + COLOR_RED + ";" +
             "-fx-text-fill: white;" +
-            "-fx-background-radius: 10;" +
+            "-fx-background-radius: 25;" +
             "-fx-cursor: hand;"
         ));
         btn.setOnAction(e -> handleLogin());
         return btn;
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    //  LOGIC
+    // ═══════════════════════════════════════════════════════════════
     private void handleLogin() {
         String username = usernameField.getText().trim();
         String password = isPasswordShown
@@ -344,10 +335,8 @@ public class LoginScreen {
         }
 
         if (username.equals("admin") && password.equals("admin")) {
-            // Lấy stage hiện tại và chuyển sang HomeScreen
             Stage stage = (Stage) usernameField.getScene().getWindow();
-            HomeScreen home = new HomeScreen();
-            home.show(stage);
+            new HomeScreen().show(stage);
         } else {
             showAlert("Invalid username or password!");
         }

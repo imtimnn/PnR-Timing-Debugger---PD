@@ -3,7 +3,7 @@
  * Có khả năng phát hiện khi nào lệnh chạy xong (dựa vào prompt bash quay lại)
  * Có khả năng đọc/sửa/ghi file Tcl khuôn mẫu để load đúng design theo lựa chọn
  *
- * @since   6.0.0
+ * @since   7.0.0
  * @package com.snst
  */
 package com.snst;
@@ -128,22 +128,19 @@ public class ToolLauncher {
     // ═══════════════════════════════════════════════════════════════
 
     /**
-     * Đọc file Tcl khuôn mẫu, thay 4 biến:
+     * Đọc file Tcl khuôn mẫu, thay 5 biến:
      *   step              = tên design step
      *   current_lib       = đường dẫn đầy đủ tới .nlib
      *   block_name        = tên block
-     *   report_timing_rpt = đường dẫn file .rpt sẽ được gen ra
-     *
-     * @param step        Tên Step (tên thư mục cha của .nlib)
-     * @param currentLib  Đường dẫn đầy đủ tới NLib
-     * @param blockName   Tên Block đã chọn
-     * @param reportPath  Đường dẫn file .rpt sẽ gen ra (null nếu không gen)
+     *   create_rp         = "Y" nếu gen report, "N" nếu không
+     *   report_timing_rpt = đường dẫn file .rpt sẽ gen ra
      */
     public static String prepareTclScript(
-        String step,
-        String currentLib,
-        String blockName,
-        String reportPath
+        String  step,
+        String  currentLib,
+        String  blockName,
+        String  reportPath,
+        boolean generateReport
     ) {
         try {
             String templatePath = AppConfig.getTclTemplatePath();
@@ -169,6 +166,14 @@ public class ToolLauncher {
                 "set block_name      \"" + blockName + "\""
             );
 
+            // [SỬA] Thay set create_rp theo trạng thái checkbox
+            // → Checkbox tích = "Y" → ICC2 sẽ chạy source $generate_rp để gen report
+            // → Checkbox không tích = "N" → bỏ qua bước gen report
+            content = content.replaceAll(
+                "set\\s+create_rp\\s+\"[^\"]*\"",
+                "set create_rp          \"" + (generateReport ? "Y" : "N") + "\""
+            );
+
             // Thay set report_timing_rpt nếu có đường dẫn report
             if (reportPath != null && !reportPath.isEmpty()) {
                 content = content.replaceAll(
@@ -187,14 +192,11 @@ public class ToolLauncher {
     }
 
     /**
-     * Mở ICC2 với database cụ thể + tuỳ chọn gen/xem report
+     * Mở ICC2 với database cụ thể + tuỳ chọn gen report
      *
-     * @param step           Tên Step
-     * @param currentLib     Đường dẫn đầy đủ tới NLib
-     * @param blockName      Tên Block
-     * @param reportPath     Đường dẫn file .rpt sẽ gen ra (null nếu không gen)
-     * @param generateReport true = gen report khi chạy xong
-     * @param viewReportPath Đường dẫn file .rpt có sẵn để cat lên terminal (null nếu không xem)
+     * [SỬA] Bỏ tham số viewReportPath ra khỏi hàm này
+     * → Việc xem report giờ được xử lý riêng qua catReportFile()
+     * → Tách bạch 2 chức năng: Run ICC2 và View Report độc lập nhau
      */
     public static void openIcc2WithDesign(
         String            step,
@@ -202,7 +204,6 @@ public class ToolLauncher {
         String            blockName,
         String            reportPath,
         boolean           generateReport,
-        String            viewReportPath,
         Consumer<String>  onLog,
         Runnable          onDone,
         Consumer<String>  onError
@@ -213,8 +214,10 @@ public class ToolLauncher {
                     onLog.accept("$ Preparing design script...\n")
                 );
 
-                // Bước 1: Tạo file Tcl tạm với các biến đã sửa
-                String runtimeScript = prepareTclScript(step, currentLib, blockName, reportPath);
+                // Bước 1: Tạo file Tcl tạm — truyền generateReport vào để set create_rp đúng
+                String runtimeScript = prepareTclScript(
+                    step, currentLib, blockName, reportPath, generateReport
+                );
                 if (runtimeScript == null) {
                     javafx.application.Platform.runLater(() ->
                         onError.accept("Không thể chuẩn bị file script Tcl.")
@@ -226,21 +229,12 @@ public class ToolLauncher {
                     onLog.accept("  Script ready: " + runtimeScript + "\n")
                 );
 
-                // Bước 2: Chạy ic
+                // Bước 2: Chạy ic — setup môi trường Synopsys
                 sendCommand(AppConfig.getIcCommand());
 
                 // Bước 3: Chạy icc2_shell -f file_tạm
                 String fullCmd = AppConfig.getIcc2Command() + " -f " + runtimeScript;
                 sendCommand(fullCmd);
-
-                // Bước 4: Nếu có xem report có sẵn → cat file đó lên terminal
-                // (Dùng cho trường hợp Browse file .rpt có sẵn)
-                if (viewReportPath != null && !viewReportPath.isEmpty()) {
-                    javafx.application.Platform.runLater(() ->
-                        onLog.accept("\n$ cat " + viewReportPath + "\n")
-                    );
-                    sendCommand("cat \"" + viewReportPath + "\"");
-                }
 
                 javafx.application.Platform.runLater(onDone);
 
@@ -253,5 +247,46 @@ public class ToolLauncher {
 
         thread.setDaemon(true);
         thread.start();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  REPORT — Cat nội dung file .rpt lên terminal
+    // ═══════════════════════════════════════════════════════════════
+
+    /**
+     * [MỚI] Cat nội dung file report lên terminal — giống lệnh "cat file.rpt" trong bash
+     *
+     * Dùng cho 2 trường hợp:
+     *   1. Sau khi Generate: cat file report vừa được ICC2 gen ra
+     *   2. Browse file có sẵn: cat file .rpt đã chọn
+     *
+     * Kiểm tra file có tồn tại không trước khi cat
+     * → Có: in header + cat + in footer
+     * → Không: báo lỗi rõ ràng lên terminal
+     *
+     * @param reportPath Đường dẫn đầy đủ tới file .rpt cần xem
+     */
+    public static void catReportFile(String reportPath) {
+        if (reportPath == null || reportPath.isEmpty()) return;
+
+        File f = new File(reportPath);
+        if (!f.exists()) {
+            // File chưa tồn tại — có thể ICC2 chưa chạy xong hoặc đường dẫn sai
+            sendCommand("echo '[ERROR] Report file not found: " + reportPath + "'");
+            sendCommand("echo 'Hint: Run ICC2 first to generate the report, then click View Report.'");
+            return;
+        }
+
+        // File tồn tại → cat lên terminal với header/footer để dễ đọc
+        sendCommand("echo ''");
+        sendCommand("echo '============================================================'");
+        sendCommand("echo '  TIMING REPORT'");
+        sendCommand("echo '  " + reportPath + "'");
+        sendCommand("echo '============================================================'");
+        sendCommand("cat \"" + reportPath + "\"");
+        sendCommand("echo '============================================================'");
+        sendCommand("echo '  END OF REPORT'");
+        sendCommand("echo '============================================================'");
+        sendCommand("echo ''");
     }
 }
