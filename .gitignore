@@ -1,0 +1,12 @@
+# Maven build output
+target/
+
+# Release folder (file JAR + RPM nặng)
+release/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.dbbackup/
