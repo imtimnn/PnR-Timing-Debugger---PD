@@ -289,3 +289,26 @@ JDK dir : /usr/java/jdk1.8.0_202-amd64/
 ---
 
 *Ghi chú này được tổng hợp trong quá trình học ngày 25/06/2026*
+--------------------------------------------------------------------
+step           = "nlib"
+  → Tên thư mục cha của file .nlib
+  → Lấy bằng: new File(nlibPath).getParentFile().getName()
+  → Dùng để thay "set step" trong file Tcl
+
+currentLib     = "/home/.../nlib/routeOpt.nlib"
+  → Đường dẫn đầy đủ tới file .nlib người dùng chọn
+  → Dùng để thay "set current_lib" trong file Tcl
+
+block          = "ORCA_TOP"
+  → Tên block người dùng chọn ở Dropdown BLOCK
+  → Dùng để thay "set block_name" trong file Tcl
+
+reportPath     = "/home/.../reports/nlib/nlib.max.timing.rpt" hoặc null
+  → null  = không gen report (create_rp = "N")
+  → có giá trị = gen report ra đường dẫn này (create_rp = "Y")
+  → Dùng để thay "set report_timing_rpt" trong file Tcl
+
+generateReport = true/false
+  → Lấy từ trạng thái Checkbox "Generate Timing Report"
+  → true  → thay "set create_rp" = "Y" → ICC2 sẽ chạy write_report.tcl
+  → false → thay "set create_rp" = "N" → ICC2 bỏ qua bước gen report

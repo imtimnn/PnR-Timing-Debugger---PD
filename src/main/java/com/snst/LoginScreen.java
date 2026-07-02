@@ -110,31 +110,36 @@ public class LoginScreen {
 
     // ── Title: chỉ PNR TIMING DEBUGGER ───────────────────────────
     private VBox buildTitleSection() {
-        VBox section = new VBox(6);
+        VBox section = new VBox(8);
         section.setAlignment(Pos.CENTER);
 
-        // Welcome back
-        // Label welcomeLabel = new Label("Welcome.");
-        // welcomeLabel.setFont(Font.font("Arial", FontWeight.BOLD, 42));
-        // welcomeLabel.setStyle("-fx-text-fill: white;");
-
-        // PNR TIMING DEBUGGER
-        HBox tagRow = new HBox(10);
-        tagRow.setAlignment(Pos.CENTER);
-
-        // Label gearIcon = new Label("⚙");
-        // gearIcon.setStyle("-fx-text-fill: " + COLOR_RED + "; -fx-font-size: 20;");
-
-        Label tagLabel = new Label("PNR TIMING DEBUGGER");
-        tagLabel.setFont(Font.font("Arial", FontWeight.BOLD, 25));
-        tagLabel.setStyle(
-            "-fx-text-fill: #ffffff;" +
-            "-fx-letter-spacing: 4;" +
-            "-fx-effect: dropshadow(gaussian, rgba(252, 182, 182, 0.8), 10, 0, 0, 0);"
+        // ── Dòng 1: WELCOME TO ───────────────────────────────────────
+        Label welcomeTo = new Label("WELCOME TO");
+        welcomeTo.setFont(Font.font("Arial", FontWeight.NORMAL, 18));
+        welcomeTo.setStyle(
+            "-fx-text-fill: white;" +
+            "-fx-letter-spacing: 6;"
         );
 
-        tagRow.getChildren().addAll(tagLabel);
-        section.getChildren().addAll(tagRow);  // ← thêm cả 2
+        // ── Dòng 2: PNR TIMING (trắng) + DEBUGGER (đỏ tươi) ─────────
+        Label pnrLabel = new Label("PNR TIMING ");
+        pnrLabel.setFont(Font.font("Arial", FontWeight.BOLD, 30));
+        pnrLabel.setStyle(
+            "-fx-text-fill: white;" +
+            "-fx-effect: dropshadow(gaussian, rgba(255,255,255,0.3), 8, 0, 0, 0);"
+        );
+
+        Label debuggerLabel = new Label("DEBUGGER");
+        debuggerLabel.setFont(Font.font("Arial", FontWeight.BOLD, 30));
+        debuggerLabel.setStyle(
+            "-fx-text-fill: #fdfdfd;" +
+            "-fx-effect: dropshadow(gaussian, rgba(255,255,255,0.3), 8, 0, 0, 0);"
+        );
+
+        HBox appNameRow = new HBox(0, pnrLabel, debuggerLabel);
+        appNameRow.setAlignment(Pos.CENTER);
+
+        section.getChildren().addAll(welcomeTo, appNameRow);
         return section;
     }
 

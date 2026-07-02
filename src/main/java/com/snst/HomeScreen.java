@@ -1,7 +1,7 @@
 /**
  * Màn hình Home — PnR Timing Debugger
  *
- * @since   11.0.0
+ * @since   12.1.0
  * @package com.snst
  * @author  triti
  */
@@ -50,15 +50,11 @@ public class HomeScreen {
     private ComboBox<String> nlibBox;
     private ComboBox<String> blockBox;
 
-    // ── Report section ────────────────────────────────────────────
-    // Checkbox: tích = gen report khi Run (dùng file Tcl)
-    // Browse:   chọn file .rpt có sẵn để xem
-    // 2 lựa chọn loại trừ nhau — chọn 1 cái kia tự mờ
     private CheckBox         generateReportCheck;
     private TextField        reportPathField;
     private Button           reportBrowseBtn;
-    // Đường dẫn file .rpt đã chọn qua Browse (null nếu chưa chọn)
     private String           selectedReportPath = null;
+    private Label            statusDot;
 
     public void show(Stage stage) {
         stage.setTitle("PnR Timing Debugger - SNST VIETNAM");
@@ -91,7 +87,7 @@ public class HomeScreen {
             buildToolbar(),
             buildWorkingDirBar(),
             buildDesignSelectorBar(),
-            buildReportBar(),          // ← Thêm mới
+            buildReportBar(),
             terminal
         );
         VBox.setVgrow(center, Priority.ALWAYS);
@@ -117,8 +113,16 @@ public class HomeScreen {
         logo.setFitHeight(140);
         logo.setPreserveRatio(true);
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
+        // Thay spacer đơn bằng spacer đôi + title giữa
+        Region spacerLeft = new Region();
+        HBox.setHgrow(spacerLeft, Priority.ALWAYS);
+
+        Label appTitle = new Label("PNR TIMING DEBUGGER");
+        appTitle.setFont(Font.font("Arial", FontWeight.BOLD, 16));
+        appTitle.setStyle("-fx-text-fill: white; -fx-letter-spacing: 2;");
+
+        Region spacerRight = new Region();
+        HBox.setHgrow(spacerRight, Priority.ALWAYS);
 
         Button logoutBtn = new Button("⇥  Logout");
         logoutBtn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
@@ -143,12 +147,12 @@ public class HomeScreen {
             new LoginScreen().show(stage);
         });
 
-        header.getChildren().addAll(logo, spacer, logoutBtn);
+        header.getChildren().addAll(logo, spacerLeft, appTitle, spacerRight, logoutBtn);
         return header;
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  TOOLBAR
+    //  TOOLBAR — [SỬA] Thêm return bar, bỏ comment thừa
     // ═══════════════════════════════════════════════════════════════
     private HBox buildToolbar() {
         HBox bar = new HBox(14);
@@ -157,7 +161,6 @@ public class HomeScreen {
         bar.setStyle("-fx-background-color: #F5F6F8;");
 
         runBtn            = buildBtn("▶  Run",     "#C62828", "#B71C1C", true);
-        Button reportBtn  = buildBtn("  Report",   "#FFFFFF", "#F3F4F6", false);
         Button clearBtn   = buildBtn("  Clear",    "#FFFFFF", "#F3F4F6", false);
         Button refreshBtn = buildBtn("↻  Refresh", "#FFFFFF", "#F3F4F6", false);
 
@@ -168,7 +171,7 @@ public class HomeScreen {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Label statusDot = new Label("●");
+        statusDot = new Label("●");
         statusDot.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10;");
 
         statusBarLabel = new Label("Idle");
@@ -186,10 +189,8 @@ public class HomeScreen {
             "-fx-border-width: 1;"
         );
 
-        bar.getChildren().addAll(
-            runBtn, reportBtn, clearBtn, refreshBtn, spacer, statusBadge
-        );
-        return bar;
+        bar.getChildren().addAll(runBtn, clearBtn, refreshBtn, spacer, statusBadge);
+        return bar; // ← [SỬA] Thêm return bar
     }
 
     private Button buildBtn(String text, String bg, String hover, boolean isAccent) {
@@ -233,14 +234,14 @@ public class HomeScreen {
         bar.setPadding(new Insets(0, 28, 16, 28));
         bar.setStyle("-fx-background-color: #F5F6F8;");
 
-        Label folderIcon = new Label("📁");
-        folderIcon.setStyle("-fx-text-fill: #C62828; -fx-font-size: 13;");
+        // Label folderIcon = new Label("📁");
+        // folderIcon.setStyle("-fx-text-fill: #C62828; -fx-font-size: 13;");
 
         Label workingDirTitleLabel = new Label("WORKING DIR");
         workingDirTitleLabel.setFont(Font.font("Arial", FontWeight.BOLD, 11));
         workingDirTitleLabel.setStyle("-fx-text-fill: #6B7280;");
 
-        HBox labelGroup = new HBox(6, folderIcon, workingDirTitleLabel);
+        HBox labelGroup = new HBox(6, workingDirTitleLabel);
         labelGroup.setAlignment(Pos.CENTER_LEFT);
         labelGroup.setPrefWidth(140);
 
@@ -259,7 +260,7 @@ public class HomeScreen {
         );
         HBox.setHgrow(workingDirField, Priority.ALWAYS);
 
-        Button browseBtn = new Button("📂  Browse...");
+        Button browseBtn = new Button("Browse...");
         browseBtn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
         browseBtn.setPrefHeight(40);
         browseBtn.setPadding(new Insets(0, 18, 0, 18));
@@ -280,11 +281,10 @@ public class HomeScreen {
 
     private void handleBrowse(Button source) {
         DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle("Chọn thư mục chứa design");
+        chooser.setTitle("Select working directory");
         File initial = new File(workingDir);
-        if (initial.exists()) {
-            chooser.setInitialDirectory(initial);
-        }
+        if (initial.exists()) chooser.setInitialDirectory(initial);
+
         File selected = chooser.showDialog(source.getScene().getWindow());
         if (selected != null) {
             workingDir = selected.getAbsolutePath();
@@ -296,7 +296,7 @@ public class HomeScreen {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  DESIGN SELECTOR BAR — NLIB → BLOCK
+    //  DESIGN SELECTOR BAR
     // ═══════════════════════════════════════════════════════════════
     private HBox buildDesignSelectorBar() {
         HBox bar = new HBox(20);
@@ -306,7 +306,6 @@ public class HomeScreen {
 
         nlibBox  = new ComboBox<>();
         blockBox = new ComboBox<>();
-
         nlibBox.setPrefWidth(500);
 
         VBox nlibCol  = buildDropdownColumn("NLIB",  nlibBox);
@@ -321,64 +320,56 @@ public class HomeScreen {
         });
 
         refreshNlibDropdown();
-
         bar.getChildren().addAll(nlibCol, blockCol);
         return bar;
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  REPORT BAR — Checkbox "Generate" + Browse file .rpt có sẵn
-    //
-    //  2 lựa chọn LOẠI TRỪ NHAU:
-    //  [✓] Generate Timing Report  → khi tích, Browse bên dưới bị mờ
-    //  📄 [đường dẫn file .rpt] [Browse] → khi chọn file, Checkbox bị mờ
-    //
-    //  Reset về mặc định (cả 2 available) khi bấm Clear
+    //  REPORT BAR
     // ═══════════════════════════════════════════════════════════════
-    private VBox buildReportBar() {
-        VBox bar = new VBox(10);
+    private HBox buildReportBar() {
+        HBox bar = new HBox(20);
         bar.setPadding(new Insets(0, 28, 16, 28));
+        bar.setAlignment(Pos.CENTER_LEFT);
         bar.setStyle("-fx-background-color: #F5F6F8;");
 
-        // ── Dòng 1: Checkbox Generate Timing Report ───────────────
+        // ── Checkbox Generate Timing Report ──────────────────────────
         generateReportCheck = new CheckBox("Generate Timing Report");
         generateReportCheck.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
         generateReportCheck.setStyle("-fx-text-fill: #374151;");
-
-        // Khi tích checkbox → làm mờ Browse bên dưới
         generateReportCheck.selectedProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal) {
-                // Có tích → mờ Browse, xoá file đã chọn
                 setReportBrowseEnabled(false);
                 selectedReportPath = null;
                 reportPathField.setText("");
                 reportPathField.setPromptText("Disabled — using generated report");
             } else {
-                // Bỏ tích → mở lại Browse
                 setReportBrowseEnabled(true);
                 reportPathField.setPromptText("Select .rpt file to view...");
             }
         });
 
-        // ── Dòng 2: Browse file .rpt có sẵn ─────────────────────
-        HBox browseRow = new HBox(12);
-        browseRow.setAlignment(Pos.CENTER_LEFT);
+        // ── Separator ─────────────────────────────────────────────────
+        Label sep = new Label("|");
+        sep.setStyle("-fx-text-fill: #D1D5DB; -fx-font-size: 16;");
 
-        Label reportIcon = new Label("📄");
-        reportIcon.setStyle("-fx-font-size: 13;");
+        // ── VIEW REPORT label ─────────────────────────────────────────
+        // Label reportIcon = new Label("📄");
+        // reportIcon.setStyle("-fx-font-size: 13;");
 
         Label reportLabel = new Label("VIEW REPORT");
         reportLabel.setFont(Font.font("Arial", FontWeight.BOLD, 11));
         reportLabel.setStyle("-fx-text-fill: #6B7280;");
 
-        HBox labelGroup = new HBox(6, reportIcon, reportLabel);
+        HBox labelGroup = new HBox(6, reportLabel);
         labelGroup.setAlignment(Pos.CENTER_LEFT);
-        labelGroup.setPrefWidth(140);
 
+        // ── Report path field ─────────────────────────────────────────
         reportPathField = new TextField();
         reportPathField.setEditable(false);
         reportPathField.setPromptText("Select .rpt file to view...");
-        reportPathField.setPrefHeight(36);
+        reportPathField.setPrefHeight(32);
+        reportPathField.setPrefWidth(320);
         reportPathField.setFont(Font.font("Consolas", 12));
         reportPathField.setStyle(
             "-fx-background-color: white;" +
@@ -389,12 +380,12 @@ public class HomeScreen {
             "-fx-padding: 0 12 0 12;" +
             "-fx-text-fill: #1A1A1A;"
         );
-        HBox.setHgrow(reportPathField, Priority.ALWAYS);
 
-        reportBrowseBtn = new Button("📂  Browse...");
-        reportBrowseBtn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
-        reportBrowseBtn.setPrefHeight(36);
-        reportBrowseBtn.setPadding(new Insets(0, 18, 0, 18));
+        // ── Browse button ─────────────────────────────────────────────
+        reportBrowseBtn = new Button("Browse...");
+        reportBrowseBtn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 12));
+        reportBrowseBtn.setPrefHeight(32);
+        reportBrowseBtn.setPadding(new Insets(0, 14, 0, 14));
         reportBrowseBtn.setStyle(
             "-fx-background-color: white;" +
             "-fx-text-fill: #374151;" +
@@ -404,55 +395,41 @@ public class HomeScreen {
             "-fx-border-width: 1;" +
             "-fx-cursor: hand;"
         );
-
-        // Khi chọn file .rpt → làm mờ Checkbox bên trên
         reportBrowseBtn.setOnAction(e -> handleReportBrowse(reportBrowseBtn));
 
-        browseRow.getChildren().addAll(labelGroup, reportPathField, reportBrowseBtn);
-        bar.getChildren().addAll(generateReportCheck, browseRow);
+        bar.getChildren().addAll(
+            generateReportCheck,
+            sep,
+            labelGroup,
+            reportPathField,
+            reportBrowseBtn
+        );
         return bar;
     }
 
-    /**
-     * Xử lý khi bấm Browse chọn file .rpt có sẵn
-     * Khi chọn file xong → Checkbox bị mờ (2 lựa chọn loại trừ nhau)
-     * Khi xoá file (chọn lại) → Checkbox mở lại
-     */
     private void handleReportBrowse(Button source) {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Chọn file report (.rpt)");
+        chooser.setTitle("Select report file (.rpt)");
         chooser.getExtensionFilters().addAll(
             new FileChooser.ExtensionFilter("Report files", "*.rpt"),
             new FileChooser.ExtensionFilter("All files", "*.*")
         );
-
-        // Mở tại thư mục workingDir nếu có
         File initialDir = new File(workingDir);
-        if (initialDir.exists()) {
-            chooser.setInitialDirectory(initialDir);
-        }
+        if (initialDir.exists()) chooser.setInitialDirectory(initialDir);
 
         File selected = chooser.showOpenDialog(source.getScene().getWindow());
         if (selected != null) {
             selectedReportPath = selected.getAbsolutePath();
             reportPathField.setText(selectedReportPath);
-
-            // Có file .rpt → mờ Checkbox, không cho tích
             generateReportCheck.setSelected(false);
             generateReportCheck.setDisable(true);
             generateReportCheck.setStyle("-fx-text-fill: #9CA3AF;");
         }
     }
 
-    /**
-     * Bật/tắt Browse file .rpt
-     * disabled = true  → mờ, không click được
-     * disabled = false → bình thường
-     */
     private void setReportBrowseEnabled(boolean enabled) {
         reportBrowseBtn.setDisable(!enabled);
         reportPathField.setDisable(!enabled);
-
         if (enabled) {
             reportBrowseBtn.setStyle(
                 "-fx-background-color: white;" +
@@ -508,10 +485,8 @@ public class HomeScreen {
     private List<String> findAllNlibs(String parentPath) {
         List<String> result = new ArrayList<>();
         if (parentPath == null || parentPath.isEmpty()) return result;
-
         File parent = new File(parentPath);
         if (!parent.exists() || !parent.isDirectory()) return result;
-
         searchNlibRecursive(parent, result);
         Collections.sort(result);
         return result;
@@ -520,7 +495,6 @@ public class HomeScreen {
     private void searchNlibRecursive(File dir, List<String> result) {
         File[] children = dir.listFiles(File::isDirectory);
         if (children == null) return;
-
         for (File child : children) {
             if (child.getName().endsWith(".nlib")) {
                 result.add(child.getAbsolutePath());
@@ -533,16 +507,11 @@ public class HomeScreen {
     private List<String> listSubFolders(String parentPath) {
         List<String> result = new ArrayList<>();
         if (parentPath == null || parentPath.isEmpty()) return result;
-
         File parent = new File(parentPath);
         if (!parent.exists() || !parent.isDirectory()) return result;
-
         File[] children = parent.listFiles(File::isDirectory);
         if (children == null) return result;
-
-        for (File child : children) {
-            result.add(child.getName());
-        }
+        for (File child : children) result.add(child.getName());
         Collections.sort(result);
         return result;
     }
@@ -556,24 +525,13 @@ public class HomeScreen {
         VBox.setVgrow(wrapper, Priority.ALWAYS);
 
         VBox terminal = new VBox(0);
-        terminal.setStyle(
-            "-fx-background-color: #0D1117;" +
-            "-fx-background-radius: 10;"
-        );
+        terminal.setStyle("-fx-background-color: #0D1117; -fx-background-radius: 10;");
         VBox.setVgrow(terminal, Priority.ALWAYS);
 
         HBox titleBar = new HBox(8);
         titleBar.setAlignment(Pos.CENTER_LEFT);
         titleBar.setPadding(new Insets(10, 16, 10, 16));
-        titleBar.setStyle(
-            "-fx-background-color: #161B22;" +
-            "-fx-background-radius: 10 10 0 0;"
-        );
-
-        Label dotRed    = makeDot("#FF5F57");
-        Label dotYellow = makeDot("#FEBC2E");
-        Label dotGreen  = makeDot("#28C840");
-        HBox dots = new HBox(6, dotRed, dotYellow, dotGreen);
+        titleBar.setStyle("-fx-background-color: #161B22; -fx-background-radius: 10 10 0 0;");
 
         Label termTitle = new Label("pnr-debug — " + workingDir);
         termTitle.setFont(Font.font("Consolas", 12));
@@ -586,15 +544,15 @@ public class HomeScreen {
         lineCountLabel.setFont(Font.font("Consolas", 12));
         lineCountLabel.setStyle("-fx-text-fill: #8B949E;");
 
-        titleBar.getChildren().addAll(dots, termTitle, spacer, lineCountLabel);
+        titleBar.getChildren().addAll(termTitle, spacer, lineCountLabel);
 
         terminalArea = new TextArea();
         terminalArea.setEditable(true);
         terminalArea.setWrapText(false);
-        terminalArea.setFont(Font.font("Courier New", 13));
+        terminalArea.setFont(Font.font("DejaVu Sans Mono", 14));
         terminalArea.setStyle(
             "-fx-control-inner-background: #0D1117;" +
-            "-fx-text-fill: #39D353;" +
+            "-fx-text-fill: #ffffff;" +
             "-fx-background-color: #0D1117;" +
             "-fx-border-color: transparent;" +
             "-fx-background-radius: 0 0 10 10;"
@@ -606,7 +564,6 @@ public class HomeScreen {
             "  Browse to working dir, select NLib / Block, then press Run to launch ICC2.\n"
         );
         inputStartPos = terminalArea.getText().length();
-
         terminalArea.addEventFilter(KeyEvent.KEY_PRESSED, this::handleTerminalKeyPress);
 
         terminal.getChildren().addAll(titleBar, terminalArea);
@@ -622,21 +579,15 @@ public class HomeScreen {
             }
             return;
         }
-
         int caret = terminalArea.getCaretPosition();
-
         if (event.getCode() == KeyCode.ENTER) {
             event.consume();
-            String fullText = terminalArea.getText();
-            String typedCommand = fullText.substring(inputStartPos).trim();
+            String typedCommand = terminalArea.getText().substring(inputStartPos).trim();
             terminalArea.appendText("\n");
-            if (!typedCommand.isEmpty()) {
-                ToolLauncher.sendCommand(typedCommand);
-            }
+            if (!typedCommand.isEmpty()) ToolLauncher.sendCommand(typedCommand);
             inputStartPos = terminalArea.getText().length();
             return;
         }
-
         if (caret < inputStartPos &&
             (event.getCode() == KeyCode.BACK_SPACE || event.getCode() == KeyCode.DELETE)) {
             event.consume();
@@ -656,11 +607,7 @@ public class HomeScreen {
         HBox bar = new HBox(20);
         bar.setPadding(new Insets(8, 28, 8, 28));
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setStyle(
-            "-fx-background-color: white;" +
-            "-fx-border-color: #E5E7EB;" +
-            "-fx-border-width: 1 0 0 0;"
-        );
+        bar.setStyle("-fx-background-color: white; -fx-border-color: #E5E7EB; -fx-border-width: 1 0 0 0;");
 
         Label dot = new Label("●");
         dot.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10;");
@@ -693,9 +640,7 @@ public class HomeScreen {
     private void startClock() {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm:ss");
         Timeline clock = new Timeline(
-            new KeyFrame(Duration.seconds(1), e ->
-                clockLabel.setText(LocalTime.now().format(fmt))
-            )
+            new KeyFrame(Duration.seconds(1), e -> clockLabel.setText(LocalTime.now().format(fmt)))
         );
         clock.setCycleCount(Timeline.INDEFINITE);
         clock.play();
@@ -713,6 +658,7 @@ public class HomeScreen {
             () -> {
                 appendOutput("\n[Session closed]\n");
                 statusBarLabel.setText("Idle");
+                updateStatusBadge(false);
                 setBusy(false);
             }
         );
@@ -722,11 +668,8 @@ public class HomeScreen {
     //  ACTIONS
     // ═══════════════════════════════════════════════════════════════
     private void handleRunStop() {
-        if (isRunning) {
-            handleStop();
-        } else {
-            handleRun();
-        }
+        if (isRunning) handleStop();
+        else handleRun();
     }
 
     private void handleRun() {
@@ -735,11 +678,11 @@ public class HomeScreen {
 
         if (nlibPath == null || block == null) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
-            alert.setTitle("Thiếu lựa chọn");
+            alert.setTitle("Missing Selection");
             alert.setHeaderText(null);
             alert.setContentText(
-                "Vui lòng chọn đủ NLib và Block trước khi Run.\n" +
-                "Nếu chọn sai, ICC2 vẫn mở lên nhưng không load được database."
+                "Please select both NLib and Block before running.\n" +
+                "If selected incorrectly, ICC2 will still open but won't load the database."
             );
             alert.showAndWait();
             return;
@@ -749,22 +692,18 @@ public class HomeScreen {
         updateRunBtn();
         statusBarLabel.setText("Running...");
 
-        if (!ToolLauncher.isSessionAlive()) {
-            startTerminalSession();
-        }
+        if (!ToolLauncher.isSessionAlive()) startTerminalSession();
 
-        String currentLib = nlibPath;
-        String nlibName   = new File(nlibPath).getName();
-        String step       = new File(nlibPath).getParentFile().getName();
+        String currentLib   = nlibPath;
+        String nlibFileName = new File(nlibPath).getName();
 
-        // ── Ghép đường dẫn report ────────────────────────────────────
-        // Công thức: workingDir/reports/step/step.max.timing.rpt
-        // workingDir = thư mục lớn người dùng Browse chọn
-        // step       = tên thư mục cha của .nlib
-        boolean generateReport  = generateReportCheck.isSelected();
-        String  viewReportPath  = selectedReportPath; // null nếu chưa chọn
+        // step = tên file .nlib bỏ đuôi ".nlib"
+        String step = nlibFileName.endsWith(".nlib")
+            ? nlibFileName.substring(0, nlibFileName.length() - 5)
+            : nlibFileName;
 
-        // Đường dẫn report sẽ được gen ra (dùng để ghi vào file Tcl)
+        boolean generateReport = generateReportCheck.isSelected();
+
         String reportPath = null;
         if (generateReport) {
             reportPath = workingDir
@@ -773,29 +712,25 @@ public class HomeScreen {
                 + File.separator + step + ".max.timing.rpt";
         }
 
-        // ── Log thông tin ─────────────────────────────────────────────
         appendOutput(String.format(
             "$ NLib: %s | Block: %s\n" +
             "  step        = %s\n" +
             "  current_lib = %s\n",
-            nlibName, block, step, currentLib
+            nlibFileName, block, step, currentLib
         ));
 
         if (generateReport) {
             appendOutput("  report      = Generate → " + reportPath + "\n");
-        } else if (viewReportPath != null) {
-            appendOutput("  report      = View → " + viewReportPath + "\n");
         } else {
-            appendOutput("  report      = None\n");
+            appendOutput("  report      = None (click Report button to view existing .rpt file)\n");
         }
 
         ToolLauncher.openIcc2WithDesign(
             step,
             currentLib,
             block,
-            reportPath,       // đường dẫn report sẽ gen (null nếu không gen)
-            generateReport,   // true = gen report
-            viewReportPath,   // đường dẫn file .rpt có sẵn để xem (null nếu không xem)
+            reportPath,
+            generateReport,
             log -> appendOutput(log),
             () -> { /* onDone */ },
             err -> {
@@ -805,6 +740,54 @@ public class HomeScreen {
                 statusBarLabel.setText("Error");
             }
         );
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  XEM REPORT — [SỬA] Fix step lấy đúng từ tên file .nlib
+    // ═══════════════════════════════════════════════════════════════
+    private void handleViewReport() {
+        String reportPath = null;
+
+        if (selectedReportPath != null) {
+            reportPath = selectedReportPath;
+
+        } else if (generateReportCheck.isSelected()) {
+            String nlibPath = nlibBox.getValue();
+            if (nlibPath == null) {
+                Alert alert = new Alert(Alert.AlertType.WARNING);
+                alert.setTitle("Missing Selection");
+                alert.setHeaderText(null);
+                alert.setContentText("Please select an NLib to determine the report path.");
+                alert.showAndWait();
+                return;
+            }
+            // [SỬA] Lấy step từ tên file .nlib bỏ đuôi — giống handleRun()
+            String nlibFileName = new File(nlibPath).getName();
+            String step = nlibFileName.endsWith(".nlib")
+                ? nlibFileName.substring(0, nlibFileName.length() - 5)
+                : nlibFileName;
+
+            reportPath = workingDir
+                + File.separator + "reports"
+                + File.separator + step
+                + File.separator + step + ".max.timing.rpt";
+
+        } else {
+            Alert alert = new Alert(Alert.AlertType.WARNING);
+            alert.setTitle("No Report Selected");
+            alert.setHeaderText(null);
+            alert.setContentText(
+                "Please:\n" +
+                "• Check 'Generate Timing Report' to view the generated report, or\n" +
+                "• Browse to select a .rpt file to view."
+            );
+            alert.showAndWait();
+            return;
+        }
+
+        appendOutput("\n$ Viewing report: " + reportPath + "\n");
+        if (!ToolLauncher.isSessionAlive()) startTerminalSession();
+        ToolLauncher.catReportFile(reportPath);
     }
 
     private void updateRunBtn() {
@@ -841,7 +824,6 @@ public class HomeScreen {
         lineCount = 0;
         lineCountLabel.setText("0 lines");
 
-        // Reset report section về mặc định (cả 2 available)
         generateReportCheck.setSelected(false);
         generateReportCheck.setDisable(false);
         generateReportCheck.setStyle("-fx-text-fill: #374151;");
@@ -852,12 +834,22 @@ public class HomeScreen {
     }
 
     private void handleStop() {
-        ToolLauncher.stopSession();
-        isRunning = false;
-        updateRunBtn();
-        appendOutput("\n$ Session stopped by user.\n");
-        statusBarLabel.setText("Idle");
-        startTerminalSession();
+        appendOutput("\n$ Stopping session...\n");
+        runBtn.setDisable(true); // khoá nút trong lúc đang dừng
+
+        Thread stopThread = new Thread(() -> {
+            ToolLauncher.stopSession();
+            javafx.application.Platform.runLater(() -> {
+                isRunning = false;
+                updateRunBtn();
+                runBtn.setDisable(false);
+                updateStatusBadge(false);
+                appendOutput("$ Session stopped.\n");
+                startTerminalSession();
+            });
+        });
+        stopThread.setDaemon(true);
+        stopThread.start();
     }
 
     private void handleRefresh() {
@@ -872,7 +864,6 @@ public class HomeScreen {
         terminalArea.appendText(chunk);
         terminalArea.setScrollTop(Double.MAX_VALUE);
         inputStartPos = terminalArea.getText().length();
-
         for (char c : chunk.toCharArray()) {
             if (c == '\n') lineCount++;
         }
@@ -897,7 +888,7 @@ public class HomeScreen {
             statusBarLabel.setText(isRunning ? "Running..." : "Idle");
             terminalArea.setStyle(
                 "-fx-control-inner-background: #0D1117;" +
-                "-fx-text-fill: #39D353;" +
+                "-fx-text-fill: #ffffff;" +
                 "-fx-background-color: #0D1117;" +
                 "-fx-border-color: transparent;" +
                 "-fx-background-radius: 0 0 10 10;" +
@@ -907,4 +898,18 @@ public class HomeScreen {
             terminalArea.positionCaret(terminalArea.getText().length());
         }
     }
+    private void updateStatusBadge(boolean running) {
+        if (running) {
+            statusDot.setStyle("-fx-text-fill: #C62828; -fx-font-size: 10;");
+            statusBarLabel.setText("Running...");
+            updateStatusBadge(true);
+            statusBarLabel.setStyle("-fx-text-fill: #030303;");
+        } else {
+            statusDot.setStyle("-fx-text-fill: #22C55E; -fx-font-size: 10;");
+            statusBarLabel.setText("Idle");
+            statusBarLabel.setStyle("-fx-text-fill: #374151;");
+        }
+    }
+
+
 }

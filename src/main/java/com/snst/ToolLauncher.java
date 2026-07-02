@@ -115,12 +115,36 @@ public class ToolLauncher {
     }
 
     public static synchronized void stopSession() {
+        sessionAlive = false;
+
+        // Bước 1 — Gửi "exit" nhẹ nhàng trước để tool tự thoát sạch
+        try {
+            if (bashInput != null) {
+                bashInput.print("exit\n");  // thoát icc2_shell
+                bashInput.flush();
+                bashInput.print("exit\n");  // thoát bash
+                bashInput.flush();
+            }
+        } catch (Exception e) {
+            // Bỏ qua nếu pipe đã đóng
+        }
+
+        // Bước 2 — Chờ tối đa 2 giây cho process tự thoát
+        if (bashProcess != null) {
+            try {
+                bashProcess.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        // Bước 3 — Force kill nếu vẫn còn sống sau 2 giây
         if (bashProcess != null && bashProcess.isAlive()) {
             bashProcess.destroyForcibly();
         }
-        sessionAlive = false;
-        bashProcess  = null;
-        bashInput    = null;
+
+        bashProcess = null;
+        bashInput   = null;
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -186,7 +210,7 @@ public class ToolLauncher {
             return runtimePath;
 
         } catch (Exception e) {
-            System.err.println("[ToolLauncher] Lỗi xử lý file Tcl: " + e.getMessage());
+            System.err.println("[ToolLauncher] Error loading file Tcl: " + e.getMessage());
             return null;
         }
     }
