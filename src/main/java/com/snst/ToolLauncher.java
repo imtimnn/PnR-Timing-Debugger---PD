@@ -16,6 +16,7 @@ import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 public class ToolLauncher {
 
@@ -26,6 +27,32 @@ public class ToolLauncher {
 
     private static StringBuilder tailBuffer = new StringBuilder();
 
+    // ═══════════════════════════════════════════════════════════════
+    //  ANSI FILTER — [MỚI] Lọc bỏ mã màu/điều khiển ANSI mà bash tự in
+    //  ra khi phát hiện đang chạy trong terminal thật (sau khi đổi
+    //  sang dùng "script" bên dưới). TextArea của JavaFX không hiểu
+    //  mã này nên nếu không lọc sẽ hiện thành chữ rác kiểu [32m, ]0;...
+    //
+    //  3 nhánh trong Pattern (cách nhau bởi dấu |):
+    //    \u001B\[...[@-~]   → mã màu/định dạng, vd: \x1B[32m, \x1B[0m
+    //    \u001B\]...\u0007  → mã đổi tiêu đề cửa sổ, vd: \x1B]0;title BEL
+    //    \u001B[@-Z\\-_]    → các mã escape đơn lẻ khác (hiếm gặp)
+    // ═══════════════════════════════════════════════════════════════
+    // [SỬA] Chuẩn ANSI/ECMA-48 cho phép các ký tự tham số gồm:
+    // 0-9, :, ;, <, =, >, ? — bản cũ chỉ có [;\d] (thiếu : < = > ?)
+    // nên mã dạng "ESC[?1034h" (bật chế độ Meta key của readline,
+    // RẤT PHỔ BIẾN, bash nào cũng gửi lúc khởi động) bị lọt lưới,
+    // hiện nguyên văn ra thành chữ rác "[?1034h" như bạn thấy.
+    private static final Pattern ANSI_PATTERN = Pattern.compile(
+        "\u001B\\[[0-9:;<=>?]*[ -/]*[@-~]" +
+        "|\u001B\\][^\u0007]*\u0007" +
+        "|\u001B[@-Z\\\\-_]"
+    );
+
+    private static String stripAnsi(String text) {
+        return ANSI_PATTERN.matcher(text).replaceAll("");
+    }
+
     public static synchronized void startSession(
         String            workingDir,
         Consumer<String>  onLog,
@@ -35,6 +62,13 @@ public class ToolLauncher {
         if (sessionAlive) return;
 
         try {
+            // [REVERT] Bỏ hẳn toàn bộ thử nghiệm PTY (script/python
+            // pty.spawn) và biến TERM — quay lại đúng bản gốc ổn định
+            // ban đầu: mở "bash -i" đơn giản, không PTY thật. Đánh đổi:
+            // mất tính năng Tab-completion/mũi tên lịch sử lệnh khi gõ
+            // tay (đã chấp nhận đổi lấy sự ổn định), nhưng Run/Report
+            // (dùng sendCommand()) không hề bị ảnh hưởng bởi thay đổi
+            // này — vẫn hoạt động y hệt như trước giờ.
             ProcessBuilder pb = new ProcessBuilder("bash", "-i");
             pb.redirectErrorStream(true);
 
@@ -60,10 +94,15 @@ public class ToolLauncher {
                     int charsRead;
 
                     while ((charsRead = reader.read(buffer)) != -1) {
-                        final String outputChunk = new String(buffer, 0, charsRead);
-                        javafx.application.Platform.runLater(() -> onLog.accept(outputChunk));
+                        final String rawChunk = new String(buffer, 0, charsRead);
+                        // [SỬA] Lọc mã ANSI ngay khi đọc được — dùng bản
+                        // đã lọc (cleanChunk) cho MỌI việc bên dưới, để
+                        // hiển thị và kiểm tra prompt luôn khớp nhau.
+                        final String cleanChunk = stripAnsi(rawChunk);
 
-                        tailBuffer.append(outputChunk);
+                        javafx.application.Platform.runLater(() -> onLog.accept(cleanChunk));
+
+                        tailBuffer.append(cleanChunk);
                         if (tailBuffer.length() > 200) {
                             tailBuffer.delete(0, tailBuffer.length() - 200);
                         }
@@ -98,6 +137,21 @@ public class ToolLauncher {
     public static synchronized void sendCommand(String command) {
         if (!sessionAlive || bashInput == null) return;
         bashInput.print(command + "\n");
+        bashInput.flush();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  [MỚI] Gửi dữ liệu THÔ — không tự thêm "\n" như sendCommand().
+    //  Dùng để gửi từng phím một (1 ký tự, hoặc 1 chuỗi mã điều khiển
+    //  như mũi tên "\u001B[A") xuống bash ngay lập tức, thay vì đợi
+    //  gộp thành cả dòng rồi mới gửi 1 lần như trước.
+    //  → Đây là điều kiện để Tab-completion / mũi tên lịch sử lệnh
+    //  hoạt động, vì readline của bash cần nhận được TỪNG PHÍM ngay
+    //  lúc gõ, không phải nguyên cụm sau khi gõ xong.
+    // ═══════════════════════════════════════════════════════════════
+    public static synchronized void sendRawInput(String data) {
+        if (!sessionAlive || bashInput == null) return;
+        bashInput.print(data);
         bashInput.flush();
     }
 

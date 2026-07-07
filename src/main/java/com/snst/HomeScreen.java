@@ -1,7 +1,7 @@
 /**
  * Màn hình Home — PnR Timing Debugger
  *
- * @since   12.1.0
+ * @since   13.0.0
  * @package com.snst
  * @author  triti
  */
@@ -45,7 +45,10 @@ public class HomeScreen {
     private boolean          isBusy    = false;
     private int              lineCount = 0;
     private String           workingDir = "/Users/tritin/Study/Coding/SNST-app/mock";
-    private int              inputStartPos = 0;
+    // [REVERT] cursorPos giờ đóng vai trò y hệt "inputStartPos" bản gốc
+    // — điểm bắt đầu dòng đang gõ dở, chưa gửi. Bỏ hẳn "promptEndPos"
+    // (không cần trong mô hình đơn giản, gộp cả dòng mới gửi 1 lần).
+    private int              cursorPos = 0;
 
     private ComboBox<String> nlibBox;
     private ComboBox<String> blockBox;
@@ -70,10 +73,22 @@ public class HomeScreen {
 
         startClock();
         startTerminalSession();
+
+        // [MỚI] Tự động đưa focus bàn phím vào terminal ngay khi mở màn
+        // hình — nếu không, JavaFX có thể tự gán focus vào 1 ô khác
+        // (ví dụ ô Working Directory), làm gõ phím không có tác dụng gì
+        // trên terminal cho tới khi bạn tự tay click vào đó trước.
+        // Dùng Platform.runLater() để đảm bảo chạy SAU khi Scene đã
+        // thực sự dựng xong và hiển thị — gọi requestFocus() quá sớm
+        // (trước khi Node được gắn vào 1 Window đang show) sẽ không ăn.
+        javafx.application.Platform.runLater(() -> terminalArea.requestFocus());
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  ROOT
+    //  ROOT — [SỬA] Bỏ toolbar full-width phía trên. Giờ chỉ còn Header
+    //  + SplitArea (Sidebar trái / Terminal phải). Nút Run chuyển
+    //  xuống cuối Sidebar, Clear/Refresh chuyển lên header Terminal
+    //  (theo đúng bố cục tham khảo bạn gửi).
     // ═══════════════════════════════════════════════════════════════
     private BorderPane buildRoot() {
         BorderPane root = new BorderPane();
@@ -81,14 +96,8 @@ public class HomeScreen {
         root.setTop(buildHeader());
 
         VBox center = new VBox(0);
-        VBox terminal = buildTerminal();
-        VBox.setVgrow(terminal, Priority.ALWAYS);
         center.getChildren().addAll(
-            buildToolbar(),
-            buildWorkingDirBar(),
-            buildDesignSelectorBar(),
-            buildReportBar(),
-            terminal
+            buildSplitArea()
         );
         VBox.setVgrow(center, Priority.ALWAYS);
 
@@ -98,157 +107,91 @@ public class HomeScreen {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  HEADER
+    //  SPLIT AREA — [MỚI] HBox chia 2 cột: Sidebar trái (cố định
+    //  340px) + Terminal phải (co giãn hết phần còn lại)
     // ═══════════════════════════════════════════════════════════════
-    private HBox buildHeader() {
-        HBox header = new HBox();
-        header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(14, 28, 14, 28));
-        header.setStyle("-fx-background-color: #0D1117;");
+    private HBox buildSplitArea() {
+        HBox split = new HBox(0);
+        VBox.setVgrow(split, Priority.ALWAYS);
 
-        ImageView logo = new ImageView(
-            new Image(getClass().getResourceAsStream("/images/logo.png"))
-        );
-        logo.setFitWidth(140);
-        logo.setFitHeight(140);
-        logo.setPreserveRatio(true);
+        VBox sidebar = buildSidebar();
 
-        // Thay spacer đơn bằng spacer đôi + title giữa
-        Region spacerLeft = new Region();
-        HBox.setHgrow(spacerLeft, Priority.ALWAYS);
+        VBox terminalWrapper = buildTerminal();
+        HBox.setHgrow(terminalWrapper, Priority.ALWAYS);
 
-        Label appTitle = new Label("PNR TIMING DEBUGGER");
-        appTitle.setFont(Font.font("Arial", FontWeight.BOLD, 16));
-        appTitle.setStyle("-fx-text-fill: white; -fx-letter-spacing: 2;");
-
-        Region spacerRight = new Region();
-        HBox.setHgrow(spacerRight, Priority.ALWAYS);
-
-        Button logoutBtn = new Button("⇥  Logout");
-        logoutBtn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
-        logoutBtn.setStyle(
-            "-fx-background-color: transparent;" +
-            "-fx-text-fill: rgba(255,255,255,0.7);" +
-            "-fx-cursor: hand;"
-        );
-        logoutBtn.setOnMouseEntered(e -> logoutBtn.setStyle(
-            "-fx-background-color: transparent;" +
-            "-fx-text-fill: white;" +
-            "-fx-cursor: hand;"
-        ));
-        logoutBtn.setOnMouseExited(e -> logoutBtn.setStyle(
-            "-fx-background-color: transparent;" +
-            "-fx-text-fill: rgba(255,255,255,0.7);" +
-            "-fx-cursor: hand;"
-        ));
-        logoutBtn.setOnAction(e -> {
-            ToolLauncher.stopSession();
-            Stage stage = (Stage) logoutBtn.getScene().getWindow();
-            new LoginScreen().show(stage);
-        });
-
-        header.getChildren().addAll(logo, spacerLeft, appTitle, spacerRight, logoutBtn);
-        return header;
+        split.getChildren().addAll(sidebar, terminalWrapper);
+        return split;
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  TOOLBAR — [SỬA] Thêm return bar, bỏ comment thừa
+    //  SIDEBAR — [MỚI] Cột trái cố định, gộp Working Dir + NLIB/BLOCK
+    //  + Report thành các khối xếp dọc (trước đây là 3 hàng ngang
+    //  riêng biệt: buildWorkingDirBar / buildDesignSelectorBar /
+    //  buildReportBar). Logic bên trong giữ nguyên 100%, chỉ đổi
+    //  hướng layout từ ngang (HBox) sang dọc (VBox) cho vừa cột hẹp.
     // ═══════════════════════════════════════════════════════════════
-    private HBox buildToolbar() {
-        HBox bar = new HBox(14);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(16, 28, 16, 28));
-        bar.setStyle("-fx-background-color: #F5F6F8;");
-
-        runBtn            = buildBtn("▶  Run",     "#C62828", "#B71C1C", true);
-        Button clearBtn   = buildBtn("  Clear",    "#FFFFFF", "#F3F4F6", false);
-        Button refreshBtn = buildBtn("↻  Refresh", "#FFFFFF", "#F3F4F6", false);
-
-        runBtn.setOnAction(e     -> handleRunStop());
-        clearBtn.setOnAction(e   -> handleClear());
-        refreshBtn.setOnAction(e -> handleRefresh());
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        statusDot = new Label("●");
-        statusDot.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10;");
-
-        statusBarLabel = new Label("Idle");
-        statusBarLabel.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
-        statusBarLabel.setStyle("-fx-text-fill: #374151;");
-
-        HBox statusBadge = new HBox(8, statusDot, statusBarLabel);
-        statusBadge.setAlignment(Pos.CENTER_LEFT);
-        statusBadge.setPadding(new Insets(8, 16, 8, 16));
-        statusBadge.setStyle(
-            "-fx-background-color: white;" +
-            "-fx-background-radius: 8;" +
-            "-fx-border-color: #D1D5DB;" +
-            "-fx-border-radius: 8;" +
-            "-fx-border-width: 1;"
+    private VBox buildSidebar() {
+        VBox sidebar = new VBox(24);
+        sidebar.setPrefWidth(340);
+        sidebar.setMinWidth(340);
+        sidebar.setMaxWidth(340);
+        sidebar.setPadding(new Insets(20, 20, 20, 28));
+        sidebar.setStyle(
+            "-fx-background-color: #FFFFFF;" +
+            "-fx-border-color: #E5E7EB;" +
+            "-fx-border-width: 0 1 0 0;"
         );
 
-        bar.getChildren().addAll(runBtn, clearBtn, refreshBtn, spacer, statusBadge);
-        return bar; // ← [SỬA] Thêm return bar
-    }
+        // [MỚI] Spacer co giãn để đẩy khối Run xuống tận đáy sidebar
+        Region pushDown = new Region();
+        VBox.setVgrow(pushDown, Priority.ALWAYS);
 
-    private Button buildBtn(String text, String bg, String hover, boolean isAccent) {
-        Button btn = new Button(text);
-        btn.setFont(Font.font("Arial", isAccent ? FontWeight.BOLD : FontWeight.SEMI_BOLD, 13));
-        btn.setPrefHeight(36);
-        btn.setPadding(new Insets(0, 18, 0, 18));
-
-        String textColor = isAccent ? "white" : "#374151";
-
-        String styleBase =
-            "-fx-background-color: " + bg + ";" +
-            "-fx-text-fill: " + textColor + ";" +
-            "-fx-background-radius: 8;" +
-            "-fx-border-color: " + (isAccent ? bg : "#D1D5DB") + ";" +
-            "-fx-border-radius: 8;" +
-            "-fx-border-width: 1;" +
-            "-fx-cursor: hand;";
-
-        String styleHover =
-            "-fx-background-color: " + hover + ";" +
-            "-fx-text-fill: " + textColor + ";" +
-            "-fx-background-radius: 8;" +
-            "-fx-border-color: " + (isAccent ? hover : "#D1D5DB") + ";" +
-            "-fx-border-radius: 8;" +
-            "-fx-border-width: 1;" +
-            "-fx-cursor: hand;";
-
-        btn.setStyle(styleBase);
-        btn.setOnMouseEntered(e -> btn.setStyle(styleHover));
-        btn.setOnMouseExited(e  -> btn.setStyle(styleBase));
-        return btn;
+        sidebar.getChildren().addAll(
+            buildSidebarWorkingDir(),
+            buildSidebarDesignSelector(),
+            buildSidebarReportSection(),
+            pushDown,
+            buildSidebarRunSection()
+        );
+        return sidebar;
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  WORKING DIR BAR
+    //  RUN SECTION — [SỬA] Chỉ còn nút Run. Bỏ dòng trạng thái nhỏ
+    //  bên dưới — status giờ hiển thị duy nhất ở footer (buildStatusBar),
+    //  tránh lặp 2 chỗ cùng hiện trạng thái.
     // ═══════════════════════════════════════════════════════════════
-    private HBox buildWorkingDirBar() {
-        HBox bar = new HBox(12);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(0, 28, 16, 28));
-        bar.setStyle("-fx-background-color: #F5F6F8;");
+    private VBox buildSidebarRunSection() {
+        VBox box = new VBox(10);
 
-        // Label folderIcon = new Label("📁");
-        // folderIcon.setStyle("-fx-text-fill: #C62828; -fx-font-size: 13;");
+        runBtn = new Button("▶  Run");
+        runBtn.setFont(Font.font("Arial", FontWeight.BOLD, 14));
+        runBtn.setPrefHeight(46);
+        runBtn.setMaxWidth(Double.MAX_VALUE);
+        runBtn.setOnAction(e -> handleRunStop());
+        updateRunBtn();
 
-        Label workingDirTitleLabel = new Label("WORKING DIR");
-        workingDirTitleLabel.setFont(Font.font("Arial", FontWeight.BOLD, 11));
-        workingDirTitleLabel.setStyle("-fx-text-fill: #6B7280;");
+        box.getChildren().addAll(runBtn);
+        return box;
+    }
 
-        HBox labelGroup = new HBox(6, workingDirTitleLabel);
-        labelGroup.setAlignment(Pos.CENTER_LEFT);
-        labelGroup.setPrefWidth(140);
+    private Label buildSidebarSectionTitle(String text) {
+        Label lbl = new Label(text);
+        lbl.setFont(Font.font("Arial", FontWeight.BOLD, 11));
+        lbl.setStyle("-fx-text-fill: #6B7280;");
+        return lbl;
+    }
+
+    // ── WORKING DIR (dọc) ──────────────────────────────────────────
+    private VBox buildSidebarWorkingDir() {
+        VBox box = new VBox(8);
+
+        Label title = buildSidebarSectionTitle("WORKING DIR");
 
         workingDirField = new TextField(workingDir);
         workingDirField.setEditable(false);
         workingDirField.setPrefHeight(40);
-        workingDirField.setFont(Font.font("Consolas", 13));
+        workingDirField.setFont(Font.font("Consolas", 12));
         workingDirField.setStyle(
             "-fx-background-color: white;" +
             "-fx-background-radius: 8;" +
@@ -258,25 +201,21 @@ public class HomeScreen {
             "-fx-padding: 0 12 0 12;" +
             "-fx-text-fill: #1A1A1A;"
         );
-        HBox.setHgrow(workingDirField, Priority.ALWAYS);
+        workingDirField.setMaxWidth(Double.MAX_VALUE);
 
         Button browseBtn = new Button("Browse...");
         browseBtn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
-        browseBtn.setPrefHeight(40);
-        browseBtn.setPadding(new Insets(0, 18, 0, 18));
-        browseBtn.setStyle(
-            "-fx-background-color: white;" +
-            "-fx-text-fill: #374151;" +
-            "-fx-background-radius: 8;" +
-            "-fx-border-color: #D1D5DB;" +
-            "-fx-border-radius: 8;" +
-            "-fx-border-width: 1;" +
-            "-fx-cursor: hand;"
-        );
+        browseBtn.setPrefHeight(38);
+        browseBtn.setMaxWidth(Double.MAX_VALUE);
+        String browseBase  = "-fx-background-color: #EDEEF1; -fx-text-fill: #374151; -fx-background-radius: 8; -fx-border-color: #D1D5DB; -fx-border-radius: 8; -fx-border-width: 1; -fx-cursor: hand;";
+        String browseHover = "-fx-background-color: #E2E4E8; -fx-text-fill: #374151; -fx-background-radius: 8; -fx-border-color: #C7CACF; -fx-border-radius: 8; -fx-border-width: 1; -fx-cursor: hand;";
+        browseBtn.setStyle(browseBase);
+        browseBtn.setOnMouseEntered(e -> browseBtn.setStyle(browseHover));
+        browseBtn.setOnMouseExited(e  -> browseBtn.setStyle(browseBase));
         browseBtn.setOnAction(e -> handleBrowse(browseBtn));
 
-        bar.getChildren().addAll(labelGroup, workingDirField, browseBtn);
-        return bar;
+        box.getChildren().addAll(title, workingDirField, browseBtn);
+        return box;
     }
 
     private void handleBrowse(Button source) {
@@ -295,18 +234,12 @@ public class HomeScreen {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    //  DESIGN SELECTOR BAR
-    // ═══════════════════════════════════════════════════════════════
-    private HBox buildDesignSelectorBar() {
-        HBox bar = new HBox(20);
-        bar.setPadding(new Insets(0, 28, 16, 28));
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setStyle("-fx-background-color: #F5F6F8;");
+    // ── NLIB / BLOCK (dọc, xếp chồng thay vì cạnh nhau) ─────────────
+    private VBox buildSidebarDesignSelector() {
+        VBox box = new VBox(16);
 
         nlibBox  = new ComboBox<>();
         blockBox = new ComboBox<>();
-        nlibBox.setPrefWidth(500);
 
         VBox nlibCol  = buildDropdownColumn("NLIB",  nlibBox);
         VBox blockCol = buildDropdownColumn("BLOCK", blockBox);
@@ -320,20 +253,34 @@ public class HomeScreen {
         });
 
         refreshNlibDropdown();
-        bar.getChildren().addAll(nlibCol, blockCol);
-        return bar;
+        box.getChildren().addAll(nlibCol, blockCol);
+        return box;
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    //  REPORT BAR
-    // ═══════════════════════════════════════════════════════════════
-    private HBox buildReportBar() {
-        HBox bar = new HBox(20);
-        bar.setPadding(new Insets(0, 28, 16, 28));
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setStyle("-fx-background-color: #F5F6F8;");
+    private VBox buildDropdownColumn(String label, ComboBox<String> box) {
+        Label lbl = buildSidebarSectionTitle(label);
 
-        // ── Checkbox Generate Timing Report ──────────────────────────
+        box.setPrefHeight(38);
+        box.setMaxWidth(Double.MAX_VALUE);
+        box.setPromptText("Select...");
+        box.setStyle(
+            "-fx-background-color: white;" +
+            "-fx-background-radius: 8;" +
+            "-fx-border-color: #D1D5DB;" +
+            "-fx-border-radius: 8;" +
+            "-fx-border-width: 1;" +
+            "-fx-font-size: 13;" +
+            "-fx-cursor: hand;"
+        );
+
+        VBox column = new VBox(8, lbl, box);
+        return column;
+    }
+
+    // ── REPORT (dọc, checkbox trên cùng rồi tới ô path + browse) ────
+    private VBox buildSidebarReportSection() {
+        VBox box = new VBox(10);
+
         generateReportCheck = new CheckBox("Generate Timing Report");
         generateReportCheck.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
         generateReportCheck.setStyle("-fx-text-fill: #374151;");
@@ -349,27 +296,15 @@ public class HomeScreen {
             }
         });
 
-        // ── Separator ─────────────────────────────────────────────────
-        Label sep = new Label("|");
-        sep.setStyle("-fx-text-fill: #D1D5DB; -fx-font-size: 16;");
+        Separator sep = new Separator();
 
-        // ── VIEW REPORT label ─────────────────────────────────────────
-        // Label reportIcon = new Label("📄");
-        // reportIcon.setStyle("-fx-font-size: 13;");
+        Label reportLabel = buildSidebarSectionTitle("VIEW REPORT");
 
-        Label reportLabel = new Label("VIEW REPORT");
-        reportLabel.setFont(Font.font("Arial", FontWeight.BOLD, 11));
-        reportLabel.setStyle("-fx-text-fill: #6B7280;");
-
-        HBox labelGroup = new HBox(6, reportLabel);
-        labelGroup.setAlignment(Pos.CENTER_LEFT);
-
-        // ── Report path field ─────────────────────────────────────────
         reportPathField = new TextField();
         reportPathField.setEditable(false);
         reportPathField.setPromptText("Select .rpt file to view...");
-        reportPathField.setPrefHeight(32);
-        reportPathField.setPrefWidth(320);
+        reportPathField.setPrefHeight(38);
+        reportPathField.setMaxWidth(Double.MAX_VALUE);
         reportPathField.setFont(Font.font("Consolas", 12));
         reportPathField.setStyle(
             "-fx-background-color: white;" +
@@ -381,13 +316,12 @@ public class HomeScreen {
             "-fx-text-fill: #1A1A1A;"
         );
 
-        // ── Browse button ─────────────────────────────────────────────
         reportBrowseBtn = new Button("Browse...");
         reportBrowseBtn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 12));
-        reportBrowseBtn.setPrefHeight(32);
-        reportBrowseBtn.setPadding(new Insets(0, 14, 0, 14));
+        reportBrowseBtn.setPrefHeight(36);
+        reportBrowseBtn.setMaxWidth(Double.MAX_VALUE);
         reportBrowseBtn.setStyle(
-            "-fx-background-color: white;" +
+            "-fx-background-color: #EDEEF1;" +
             "-fx-text-fill: #374151;" +
             "-fx-background-radius: 8;" +
             "-fx-border-color: #D1D5DB;" +
@@ -397,14 +331,14 @@ public class HomeScreen {
         );
         reportBrowseBtn.setOnAction(e -> handleReportBrowse(reportBrowseBtn));
 
-        bar.getChildren().addAll(
+        box.getChildren().addAll(
             generateReportCheck,
             sep,
-            labelGroup,
+            reportLabel,
             reportPathField,
             reportBrowseBtn
         );
-        return bar;
+        return box;
     }
 
     private void handleReportBrowse(Button source) {
@@ -432,7 +366,7 @@ public class HomeScreen {
         reportPathField.setDisable(!enabled);
         if (enabled) {
             reportBrowseBtn.setStyle(
-                "-fx-background-color: white;" +
+                "-fx-background-color: #EDEEF1;" +
                 "-fx-text-fill: #374151;" +
                 "-fx-background-radius: 8;" +
                 "-fx-border-color: #D1D5DB;" +
@@ -451,29 +385,6 @@ public class HomeScreen {
                 "-fx-cursor: default;"
             );
         }
-    }
-
-    private VBox buildDropdownColumn(String label, ComboBox<String> box) {
-        Label lbl = new Label(label);
-        lbl.setFont(Font.font("Arial", FontWeight.BOLD, 11));
-        lbl.setStyle("-fx-text-fill: #6B7280;");
-
-        box.setPrefHeight(36);
-        if (box.getPrefWidth() == 0) box.setPrefWidth(220);
-        box.setPromptText("Select...");
-        box.setStyle(
-            "-fx-background-color: white;" +
-            "-fx-background-radius: 8;" +
-            "-fx-border-color: #D1D5DB;" +
-            "-fx-border-radius: 8;" +
-            "-fx-border-width: 1;" +
-            "-fx-font-size: 13;" +
-            "-fx-cursor: hand;"
-        );
-
-        VBox column = new VBox(4, lbl, box);
-        column.setAlignment(Pos.CENTER_LEFT);
-        return column;
     }
 
     private void refreshNlibDropdown() {
@@ -517,21 +428,129 @@ public class HomeScreen {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  TERMINAL
+    //  HEADER (giữ nguyên logic cũ)
     // ═══════════════════════════════════════════════════════════════
+    private HBox buildHeader() {
+        HBox header = new HBox();
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(14, 28, 14, 28));
+        header.setStyle("-fx-background-color: #0D1117;");
+
+        ImageView logo = new ImageView(
+            new Image(getClass().getResourceAsStream("/images/logo.png"))
+        );
+        logo.setFitWidth(140);
+        logo.setFitHeight(140);
+        logo.setPreserveRatio(true);
+
+        Region spacerLeft = new Region();
+        HBox.setHgrow(spacerLeft, Priority.ALWAYS);
+
+        Label appTitle = new Label("PNR TIMING DEBUGGER");
+        appTitle.setFont(Font.font("Arial", FontWeight.BOLD, 16));
+        appTitle.setStyle("-fx-text-fill: white; -fx-letter-spacing: 2;");
+
+        Region spacerRight = new Region();
+        HBox.setHgrow(spacerRight, Priority.ALWAYS);
+
+        Button logoutBtn = new Button("⇥  Logout");
+        logoutBtn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 13));
+        logoutBtn.setStyle(
+            "-fx-background-color: transparent;" +
+            "-fx-text-fill: rgba(255,255,255,0.7);" +
+            "-fx-cursor: hand;"
+        );
+        logoutBtn.setOnMouseEntered(e -> logoutBtn.setStyle(
+            "-fx-background-color: transparent;" +
+            "-fx-text-fill: white;" +
+            "-fx-cursor: hand;"
+        ));
+        logoutBtn.setOnMouseExited(e -> logoutBtn.setStyle(
+            "-fx-background-color: transparent;" +
+            "-fx-text-fill: rgba(255,255,255,0.7);" +
+            "-fx-cursor: hand;"
+        ));
+        logoutBtn.setOnAction(e -> {
+            ToolLauncher.stopSession();
+            Stage stage = (Stage) logoutBtn.getScene().getWindow();
+            new LoginScreen().show(stage);
+        });
+
+        header.getChildren().addAll(logo, spacerLeft, appTitle, spacerRight, logoutBtn);
+        return header;
+    }
+
+    private Button buildBtn(String text, String bg, String hover, boolean isAccent) {
+        Button btn = new Button(text);
+        btn.setFont(Font.font("Arial", isAccent ? FontWeight.BOLD : FontWeight.SEMI_BOLD, 13));
+        btn.setPrefHeight(36);
+        btn.setPadding(new Insets(0, 18, 0, 18));
+
+        String textColor = isAccent ? "white" : "#374151";
+
+        String styleBase =
+            "-fx-background-color: " + bg + ";" +
+            "-fx-text-fill: " + textColor + ";" +
+            "-fx-background-radius: 8;" +
+            "-fx-border-color: " + (isAccent ? bg : "#D1D5DB") + ";" +
+            "-fx-border-radius: 8;" +
+            "-fx-border-width: 1;" +
+            "-fx-cursor: hand;";
+
+        String styleHover =
+            "-fx-background-color: " + hover + ";" +
+            "-fx-text-fill: " + textColor + ";" +
+            "-fx-background-radius: 8;" +
+            "-fx-border-color: " + (isAccent ? hover : "#D1D5DB") + ";" +
+            "-fx-border-radius: 8;" +
+            "-fx-border-width: 1;" +
+            "-fx-cursor: hand;";
+
+        btn.setStyle(styleBase);
+        btn.setOnMouseEntered(e -> btn.setStyle(styleHover));
+        btn.setOnMouseExited(e  -> btn.setStyle(styleBase));
+        return btn;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  TERMINAL — [SỬA] Giờ nằm bên PHẢI (trong buildSplitArea),
+    //  không còn full width phía dưới các bar như trước. Logic bên
+    //  trong giữ nguyên 100%.
+    // ═══════════════════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════════════════
+    //  TERM HEADER BUTTON — [MỚI] Nút nhỏ, nhẹ, dùng cho Clear/Refresh
+    //  trên nền tối của header terminal (khác buildBtn — cái đó dùng
+    //  cho nền sáng bên ngoài).
+    // ═══════════════════════════════════════════════════════════════
+    private Button buildTermHeaderBtn(String text) {
+        Button btn = new Button(text);
+        btn.setFont(Font.font("Arial", FontWeight.SEMI_BOLD, 11));
+        String base  = "-fx-background-color: transparent; -fx-text-fill: #8B949E; -fx-cursor: hand; -fx-padding: 4 8 4 8;";
+        String hover = "-fx-background-color: rgba(255,255,255,0.08); -fx-text-fill: #C9D1D9; -fx-cursor: hand; -fx-padding: 4 8 4 8; -fx-background-radius: 4;";
+        btn.setStyle(base);
+        btn.setOnMouseEntered(e -> btn.setStyle(hover));
+        btn.setOnMouseExited(e  -> btn.setStyle(base));
+        return btn;
+    }
+
     private VBox buildTerminal() {
         VBox wrapper = new VBox();
-        wrapper.setPadding(new Insets(0, 16, 16, 16));
+        // [SỬA] Bỏ padding (trước là 20 quanh 4 cạnh) — cho terminal
+        // tràn sát hết mép của cột bên phải, không còn khoảng cách nào
+        wrapper.setPadding(Insets.EMPTY);
         VBox.setVgrow(wrapper, Priority.ALWAYS);
 
         VBox terminal = new VBox(0);
-        terminal.setStyle("-fx-background-color: #0D1117; -fx-background-radius: 10;");
+        // [SỬA] Khai báo rõ "0" thay vì bỏ trống — JavaFX có sẵn 1 chút
+        // bo góc mặc định trong stylesheet gốc (Modena), khai báo rõ để
+        // chắc chắn vuông 100%, không phụ thuộc mặc định.
+        terminal.setStyle("-fx-background-color: #0F172B; -fx-background-radius: 0;");
         VBox.setVgrow(terminal, Priority.ALWAYS);
 
         HBox titleBar = new HBox(8);
         titleBar.setAlignment(Pos.CENTER_LEFT);
         titleBar.setPadding(new Insets(10, 16, 10, 16));
-        titleBar.setStyle("-fx-background-color: #161B22; -fx-background-radius: 10 10 0 0;");
+        titleBar.setStyle("-fx-background-color: #1D293D; -fx-background-radius: 0;");
 
         Label termTitle = new Label("pnr-debug — " + workingDir);
         termTitle.setFont(Font.font("Consolas", 12));
@@ -540,22 +559,31 @@ public class HomeScreen {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        // [MỚI] Clear + Refresh chuyển vào đây (ít xài, để nhỏ gọn trên
+        // header terminal thay vì chiếm chỗ ở toolbar chính như trước)
+        Button clearBtn = buildTermHeaderBtn("Clear");
+        clearBtn.setOnAction(e -> handleClear());
+
+        Button refreshBtn = buildTermHeaderBtn("↻ Refresh");
+        refreshBtn.setOnAction(e -> handleRefresh());
+
         lineCountLabel = new Label("0 lines");
         lineCountLabel.setFont(Font.font("Consolas", 12));
         lineCountLabel.setStyle("-fx-text-fill: #8B949E;");
 
-        titleBar.getChildren().addAll(termTitle, spacer, lineCountLabel);
+        titleBar.getChildren().addAll(termTitle, spacer, clearBtn, refreshBtn, lineCountLabel);
 
         terminalArea = new TextArea();
         terminalArea.setEditable(true);
         terminalArea.setWrapText(false);
         terminalArea.setFont(Font.font("DejaVu Sans Mono", 14));
         terminalArea.setStyle(
-            "-fx-control-inner-background: #0D1117;" +
+            "-fx-control-inner-background: #0F172B;" +
             "-fx-text-fill: #ffffff;" +
-            "-fx-background-color: #0D1117;" +
+            "-fx-background-color: #0F172B;" +
             "-fx-border-color: transparent;" +
-            "-fx-background-radius: 0 0 10 10;"
+            "-fx-background-radius: 0;"
+            // [SỬA] Khai báo rõ 0 thay vì bỏ trống — chắc chắn vuông
         );
         VBox.setVgrow(terminalArea, Priority.ALWAYS);
 
@@ -563,7 +591,12 @@ public class HomeScreen {
             "$ pnr-debug ready.\n" +
             "  Browse to working dir, select NLib / Block, then press Run to launch ICC2.\n"
         );
-        inputStartPos = terminalArea.getText().length();
+        cursorPos = terminalArea.getText().length();
+
+        // [REVERT] Quay lại đúng 1 filter KEY_PRESSED như bản gốc ổn
+        // định — gộp cả dòng bạn gõ, chỉ gửi 1 lần khi Enter (qua
+        // sendCommand(), đường đã chứng minh chạy đúng cho Run/Report).
+        // Bỏ hẳn KEY_TYPED filter và toàn bộ cơ chế gửi từng phím sống.
         terminalArea.addEventFilter(KeyEvent.KEY_PRESSED, this::handleTerminalKeyPress);
 
         terminal.getChildren().addAll(titleBar, terminalArea);
@@ -571,6 +604,16 @@ public class HomeScreen {
         return wrapper;
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    //  [REVERT] Quay lại đúng bản gốc ổn định — 1 hàm duy nhất, gộp cả
+    //  dòng bạn gõ (TextArea tự vẽ chữ theo cơ chế mặc định của nó,
+    //  không cần code tự vẽ/gửi từng phím nữa), chỉ gửi xuống bash
+    //  ĐÚNG 1 LẦN khi Enter — qua sendCommand(), đường đã chứng minh
+    //  chạy ổn định 100% (dùng chung với Run/Report).
+    //
+    //  Đánh đổi đã thống nhất: Tab-completion / mũi tên lịch sử lệnh
+    //  / Ctrl+C ngắt lệnh KHÔNG còn hoạt động — đổi lấy sự ổn định.
+    // ═══════════════════════════════════════════════════════════════
     private void handleTerminalKeyPress(KeyEvent event) {
         if (isBusy) {
             if (event.getCode() != KeyCode.UP && event.getCode() != KeyCode.DOWN
@@ -582,13 +625,25 @@ public class HomeScreen {
         int caret = terminalArea.getCaretPosition();
         if (event.getCode() == KeyCode.ENTER) {
             event.consume();
-            String typedCommand = terminalArea.getText().substring(inputStartPos).trim();
-            terminalArea.appendText("\n");
+            String typedCommand = terminalArea.getText().substring(cursorPos).trim();
+
+            // [SỬA] Windows (dev, chạy qua MSYS Git Bash) TỰ ĐỘNG echo
+            // lại đúng dòng lệnh nó nhận được — nếu vẫn giữ chữ hiển thị
+            // cục bộ (do TextArea tự vẽ lúc gõ) thì sẽ hiện 2 lần. Xoá nó
+            // đi trước khi gửi, để bản echo từ MSYS là bản DUY NHẤT hiện
+            // ra. Linux thật (prod) thì bash KHÔNG tự echo (không có PTY),
+            // nên giữ nguyên cách cũ: tự xuống dòng, không xoá gì cả.
+            if (AppConfig.isDevMode()) {
+                terminalArea.deleteText(cursorPos, terminalArea.getText().length());
+            } else {
+                terminalArea.appendText("\n");
+            }
+
             if (!typedCommand.isEmpty()) ToolLauncher.sendCommand(typedCommand);
-            inputStartPos = terminalArea.getText().length();
+            cursorPos = terminalArea.getText().length();
             return;
         }
-        if (caret < inputStartPos &&
+        if (caret < cursorPos &&
             (event.getCode() == KeyCode.BACK_SPACE || event.getCode() == KeyCode.DELETE)) {
             event.consume();
         }
@@ -601,7 +656,7 @@ public class HomeScreen {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  STATUS BAR
+    //  STATUS BAR (giữ nguyên logic cũ)
     // ═══════════════════════════════════════════════════════════════
     private HBox buildStatusBar() {
         HBox bar = new HBox(20);
@@ -609,12 +664,19 @@ public class HomeScreen {
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setStyle("-fx-background-color: white; -fx-border-color: #E5E7EB; -fx-border-width: 1 0 0 0;");
 
-        Label dot = new Label("●");
-        dot.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10;");
+        // [SỬA] Dùng statusDot + statusBarLabel THẬT (field của class,
+        // được cập nhật sống động bởi updateStatusBadge()/handleRun()...)
+        // thay vì Label tĩnh "ICC2: Idle" cũ không bao giờ đổi.
+        statusDot = new Label("●");
+        statusDot.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10;");
 
-        Label idle = new Label("ICC2: Idle");
-        idle.setFont(Font.font("Arial", 12));
-        idle.setStyle("-fx-text-fill: #6B7280;");
+        Label icc2Prefix = new Label("ICC2:");
+        icc2Prefix.setFont(Font.font("Arial", 12));
+        icc2Prefix.setStyle("-fx-text-fill: #6B7280;");
+
+        statusBarLabel = new Label("Idle");
+        statusBarLabel.setFont(Font.font("Arial", 12));
+        statusBarLabel.setStyle("-fx-text-fill: #6B7280;");
 
         Label sep2 = new Label("|");
         sep2.setStyle("-fx-text-fill: #D1D5DB;");
@@ -630,7 +692,7 @@ public class HomeScreen {
         clockLabel.setFont(Font.font("Arial", 12));
         clockLabel.setStyle("-fx-text-fill: #6B7280;");
 
-        bar.getChildren().addAll(dot, idle, sep2, cwdBarLabel, spacer, clockLabel);
+        bar.getChildren().addAll(statusDot, icc2Prefix, statusBarLabel, sep2, cwdBarLabel, spacer, clockLabel);
         return bar;
     }
 
@@ -654,7 +716,10 @@ public class HomeScreen {
         ToolLauncher.startSession(
             workingDir,
             chunk -> appendOutput(chunk),
-            busy -> setBusy(busy),
+            // [SỬA] Bỏ dùng "busy" đoán qua chữ để tô xám nữa — thay vào
+            // đó setBusy() giờ được gọi TRỰC TIẾP ở handleRun()/handleStop()
+            // (xem 2 hàm đó), dựa vào isRunning đáng tin cậy hơn nhiều.
+            busy -> { /* không dùng nữa, xem giải thích ở trên */ },
             () -> {
                 appendOutput("\n[Session closed]\n");
                 statusBarLabel.setText("Idle");
@@ -665,7 +730,7 @@ public class HomeScreen {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  ACTIONS
+    //  ACTIONS (giữ nguyên logic cũ)
     // ═══════════════════════════════════════════════════════════════
     private void handleRunStop() {
         if (isRunning) handleStop();
@@ -691,6 +756,8 @@ public class HomeScreen {
         isRunning = true;
         updateRunBtn();
         statusBarLabel.setText("Running...");
+        updateStatusBadge(true);
+        setBusy(true); // [MỚI] Xám ngay khi bấm Run, không đợi đoán qua chữ nữa
 
         if (!ToolLauncher.isSessionAlive()) startTerminalSession();
 
@@ -736,6 +803,7 @@ public class HomeScreen {
             err -> {
                 isRunning = false;
                 updateRunBtn();
+                setBusy(false); // [MỚI] Hết xám khi lỗi
                 appendOutput("ERROR: " + err + "\n");
                 statusBarLabel.setText("Error");
             }
@@ -743,7 +811,7 @@ public class HomeScreen {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  XEM REPORT — [SỬA] Fix step lấy đúng từ tên file .nlib
+    //  XEM REPORT (giữ nguyên logic cũ)
     // ═══════════════════════════════════════════════════════════════
     private void handleViewReport() {
         String reportPath = null;
@@ -761,7 +829,6 @@ public class HomeScreen {
                 alert.showAndWait();
                 return;
             }
-            // [SỬA] Lấy step từ tên file .nlib bỏ đuôi — giống handleRun()
             String nlibFileName = new File(nlibPath).getName();
             String step = nlibFileName.endsWith(".nlib")
                 ? nlibFileName.substring(0, nlibFileName.length() - 5)
@@ -820,7 +887,7 @@ public class HomeScreen {
             "$ pnr-debug ready.\n" +
             "  Browse to working dir, select NLib / Block, then press Run to launch ICC2.\n"
         );
-        inputStartPos = terminalArea.getText().length();
+        cursorPos = terminalArea.getText().length();
         lineCount = 0;
         lineCountLabel.setText("0 lines");
 
@@ -844,6 +911,7 @@ public class HomeScreen {
                 updateRunBtn();
                 runBtn.setDisable(false);
                 updateStatusBadge(false);
+                setBusy(false); // [MỚI] Hết xám khi Stop xong
                 appendOutput("$ Session stopped.\n");
                 startTerminalSession();
             });
@@ -852,6 +920,10 @@ public class HomeScreen {
         stopThread.start();
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    //  REFRESH (đã trả về logic bình thường, không còn dùng để chẩn
+    //  đoán terminal nữa)
+    // ═══════════════════════════════════════════════════════════════
     private void handleRefresh() {
         refreshNlibDropdown();
         ToolLauncher.sendCommand("echo Refreshed.");
@@ -860,10 +932,15 @@ public class HomeScreen {
     // ═══════════════════════════════════════════════════════════════
     //  HELPERS
     // ═══════════════════════════════════════════════════════════════
+    // [REVERT] Quay lại bản gốc đơn giản — chỉ nối chữ vào cuối, không
+    // còn diễn giải \r/\b/promptEndPos gì nữa (toàn bộ logic đó chỉ
+    // cần thiết cho mô hình gõ-từng-phím-sống đã bị bỏ). An toàn tuyệt
+    // đối vì đây là cách gốc đã chạy ổn định xuyên suốt cho tới trước
+    // khi thử nghiệm Tab/mũi tên.
     private void appendOutput(String chunk) {
         terminalArea.appendText(chunk);
         terminalArea.setScrollTop(Double.MAX_VALUE);
-        inputStartPos = terminalArea.getText().length();
+        cursorPos = terminalArea.getText().length();
         for (char c : chunk.toCharArray()) {
             if (c == '\n') lineCount++;
         }
@@ -876,22 +953,26 @@ public class HomeScreen {
 
         if (busy) {
             statusBarLabel.setText("Running...");
+            // [SỬA] Giữ chữ trắng "#ffffff" kể cả khi đang chạy (busy) —
+            // trước đây "#6B7280" (xám) khó đọc theo đúng phản hồi của bạn.
+            // Chỉ còn khác biệt duy nhất: "-fx-display-caret: false" (ẩn
+            // con trỏ nhấp nháy khi đang bận, không liên quan tới màu chữ).
             terminalArea.setStyle(
-                "-fx-control-inner-background: #0D1117;" +
-                "-fx-text-fill: #6B7280;" +
-                "-fx-background-color: #0D1117;" +
+                "-fx-control-inner-background: #0F172B;" +
+                "-fx-text-fill: #ffffff;" +
+                "-fx-background-color: #0F172B;" +
                 "-fx-border-color: transparent;" +
-                "-fx-background-radius: 0 0 10 10;" +
+                "-fx-background-radius: 0;" +
                 "-fx-display-caret: false;"
             );
         } else {
             statusBarLabel.setText(isRunning ? "Running..." : "Idle");
             terminalArea.setStyle(
-                "-fx-control-inner-background: #0D1117;" +
+                "-fx-control-inner-background: #0F172B;" +
                 "-fx-text-fill: #ffffff;" +
-                "-fx-background-color: #0D1117;" +
+                "-fx-background-color: #0F172B;" +
                 "-fx-border-color: transparent;" +
-                "-fx-background-radius: 0 0 10 10;" +
+                "-fx-background-radius: 0;" +
                 "-fx-display-caret: true;"
             );
             terminalArea.requestFocus();
@@ -902,7 +983,6 @@ public class HomeScreen {
         if (running) {
             statusDot.setStyle("-fx-text-fill: #C62828; -fx-font-size: 10;");
             statusBarLabel.setText("Running...");
-            updateStatusBadge(true);
             statusBarLabel.setStyle("-fx-text-fill: #030303;");
         } else {
             statusDot.setStyle("-fx-text-fill: #22C55E; -fx-font-size: 10;");
