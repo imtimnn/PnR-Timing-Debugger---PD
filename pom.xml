@@ -6,10 +6,10 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.snst</groupId>
-    <artifactId>pnr-timing-debugger</artifactId>
+    <artifactId>pd-quicktime-analysis</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
-    <name>PnR Timing Debugger</name>
+    <name>PD QuickTime Analysis</name>
 
     <properties>
         <maven.compiler.source>1.8</maven.compiler.source>
@@ -27,7 +27,7 @@
 
     <build>
         <!-- Tên JAR cố định -->
-        <finalName>pnr-timing-debugger</finalName>
+        <finalName>pd-quicktime-analysis</finalName>
 
         <!-- Đảm bảo Maven copy file ảnh vào target khi compile -->
         <resources>

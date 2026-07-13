@@ -1,5 +1,5 @@
 /**
- * Màn hình Home — PnR Timing Debugger
+ * Màn hình Home — PD QuickTime Analysis
  *
  * @since   13.0.0
  * @package com.snst
@@ -35,6 +35,7 @@ import java.util.List;
 public class HomeScreen {
 
     private TextArea         terminalArea;
+    private Label            termTitle;
     private Label            clockLabel;
     private Label            statusBarLabel;
     private Label            cwdBarLabel;
@@ -60,7 +61,7 @@ public class HomeScreen {
     private Label            statusDot;
 
     public void show(Stage stage) {
-        stage.setTitle("PnR Timing Debugger - SNST VIETNAM");
+        stage.setTitle("PD QuickTime Analysis - SNST VIETNAM");
         stage.setWidth(1320);
         stage.setHeight(920);
         stage.setMinWidth(1000);
@@ -229,6 +230,7 @@ public class HomeScreen {
             workingDir = selected.getAbsolutePath();
             workingDirField.setText(workingDir);
             cwdBarLabel.setText("dir: " + workingDir);
+            termTitle.setText("pd-quicktime — " + workingDir);
             ToolLauncher.changeDirectory(workingDir);
             refreshNlibDropdown();
         }
@@ -446,7 +448,7 @@ public class HomeScreen {
         Region spacerLeft = new Region();
         HBox.setHgrow(spacerLeft, Priority.ALWAYS);
 
-        Label appTitle = new Label("PNR TIMING DEBUGGER");
+        Label appTitle = new Label("PD QUICKTIME ANALYSIS");
         appTitle.setFont(Font.font("Arial", FontWeight.BOLD, 16));
         appTitle.setStyle("-fx-text-fill: white; -fx-letter-spacing: 2;");
 
@@ -552,7 +554,7 @@ public class HomeScreen {
         titleBar.setPadding(new Insets(10, 16, 10, 16));
         titleBar.setStyle("-fx-background-color: #1D293D; -fx-background-radius: 0;");
 
-        Label termTitle = new Label("pnr-debug — " + workingDir);
+        termTitle = new Label("pd-quicktime — " + workingDir);
         termTitle.setFont(Font.font("Consolas", 12));
         termTitle.setStyle("-fx-text-fill: #8B949E;");
 
@@ -588,7 +590,7 @@ public class HomeScreen {
         VBox.setVgrow(terminalArea, Priority.ALWAYS);
 
         terminalArea.setText(
-            "$ pnr-debug ready.\n" +
+            "$ pd-quicktime ready.\n" +
             "  Browse to working dir, select NLib / Block, then press Run to launch ICC2.\n"
         );
         cursorPos = terminalArea.getText().length();
@@ -884,7 +886,7 @@ public class HomeScreen {
 
     private void handleClear() {
         terminalArea.setText(
-            "$ pnr-debug ready.\n" +
+            "$ pd-quicktime ready.\n" +
             "  Browse to working dir, select NLib / Block, then press Run to launch ICC2.\n"
         );
         cursorPos = terminalArea.getText().length();

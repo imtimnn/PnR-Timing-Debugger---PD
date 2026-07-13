@@ -19,16 +19,13 @@ public class AppConfig {
             InputStream is = AppConfig.class
                 .getResourceAsStream("/config.properties");
             if (is == null) {
-                System.err.println("[AppConfig] KHÔNG TÌM THẤY config.properties!");
+                System.err.println("[AppConfig] config.properties NOT FOUND!");
             } else {
                 props.load(is);
-                System.out.println("[AppConfig] Load thành công!");
-                System.out.println("[AppConfig] app.mode = " + props.getProperty("app.mode"));
-                System.out.println("[AppConfig] dev.tool.ic = " + props.getProperty("dev.tool.ic"));
-                System.out.println("[AppConfig] dev.tool.primetime = " + props.getProperty("dev.tool.primetime"));
+                System.out.println("[AppConfig] Loaded successfully.");
             }
         } catch (Exception e) {
-            System.err.println("[AppConfig] Lỗi: " + e.getMessage());
+            System.err.println("[AppConfig] Error: " + e.getMessage());
         }
     }
 

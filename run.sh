@@ -1,2 +1,2 @@
 #!/bin/bash
-mvn clean package -Dmaven.test.skip=true && java -jar target/pnr-timing-debugger.jar
+mvn clean package -Dmaven.test.skip=true && java -jar target/pd-quicktime-analysis.jar

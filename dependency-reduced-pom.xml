@@ -2,8 +2,8 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.snst</groupId>
-  <artifactId>pnr-timing-debugger</artifactId>
-  <name>PnR Timing Debugger</name>
+  <artifactId>pd-quicktime-analysis</artifactId>
+  <name>PD QuickTime Analysis</name>
   <version>1.0.0</version>
   <build>
     <resources>
@@ -17,7 +17,7 @@
         </includes>
       </resource>
     </resources>
-    <finalName>pnr-timing-debugger</finalName>
+    <finalName>pd-quicktime-analysis</finalName>
     <plugins>
       <plugin>
         <artifactId>maven-compiler-plugin</artifactId>
